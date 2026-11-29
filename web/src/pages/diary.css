@@ -123,3 +123,5 @@
 .dy-hg-h { display: flex; align-items: center; gap: 8px; }
 .dy-hg-h b { min-width: 3.6em; text-align: center; font-size: 13px; color: #fff; }
 .dy-hg-h .pill { min-width: 32px; padding: 2px 8px; }
+.dy-pick-last { margin-top: 6px; border-color: rgba(111, 143, 255, 0.6); }
+.dy-pick-last b { color: #c6d5ff; }

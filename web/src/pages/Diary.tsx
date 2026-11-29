@@ -127,6 +127,9 @@ function HgPick({ hours, set }: { hours: number | null; set: (h: number | null) 
     </div>
   );
 }
+/** 경험치가 가장 높은 곳에서 끝난 기록 (새 기록의 시작 = 이 기록의 끝) */
+const lastRun = (runs: Run[]) =>
+  runs.reduce<Run | undefined>((best, r) => (!best || posOf(r.lv_to, r.exp_to) > posOf(best.lv_to, best.exp_to) ? r : best), undefined);
 const runValue = (r: Run, rates: Rate[]) => (r.settle_id !== null ? r.won : valueOf(r, rates));
 
 export function DiaryPage({ me }: { me: Me }) {
@@ -167,6 +170,7 @@ export function DiaryPage({ me }: { me: Me }) {
         {adding ? (
           <NewRun
             rates={data.rates}
+            last={lastRun(data.runs)}
             onCancel={() => setAdding(false)}
             onSaved={() => {
               setAdding(false);
@@ -503,7 +507,7 @@ const toB64 = (blob: Blob) =>
   });
 
 /** 새 기록: 스샷 두 장 고르기 -> AI 가 레벨·경험치·시각을 읽어 채움 -> 보고 고쳐 올리기 */
-function NewRun({ rates, onCancel, onSaved }: { rates: Rate[]; onCancel: () => void; onSaved: () => void }) {
+function NewRun({ rates, last, onCancel, onSaved }: { rates: Rate[]; last?: Run; onCancel: () => void; onSaved: () => void }) {
   const [shots, setShots] = useState<(Shot | null)[]>([null, null]);
   const [hg, setHg] = useState<number | null>(null);
   const [err, setErr] = useState("");
@@ -529,6 +533,36 @@ function NewRun({ rates, onCancel, onSaved }: { rates: Rate[]; onCancel: () => v
     }
   };
   const put = (i: number, s: Shot | null) => setShots((ps) => ps.map((p, k) => (k === i ? s : p)));
+
+  /** 앞 기록의 끝 사진과 값을 시작 칸에 (AI 로 다시 읽지 않는다) */
+  const takeLast = async () => {
+    if (!last?.shots.to) return;
+    setErr("");
+    setBusy(true);
+    put(0, WAITING);
+    try {
+      const res = await fetch(shotUrl(last.shots.to), { credentials: "same-origin", headers: apiHeaders(false) });
+      if (!res.ok) throw new Error("앞 기록 사진을 받지 못했어요");
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      urls.current.push(url);
+      put(0, { blob, url, at: 0, read: "ok", v: sideOf(last.lv_to, last.exp_to, last.t_to || null) });
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : "앞 기록 사진을 받지 못했어요");
+      put(0, null);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const lastBtn =
+    last?.shots.to ? (
+      <button className="dy-pick dy-pick-last" onClick={() => void takeLast()} disabled={busy}>
+        <b>앞 기록 끝 사진을 시작으로</b>
+        <small>
+          {md(last.day)} · {last.lv_to} · {last.exp_to.toFixed(3)}%{last.t_to ? ` · ${hm(last.t_to)}` : ""}
+        </small>
+      </button>
+    ) : null;
 
   const pickBoth = async (files: File[]) => {
     if (!files.length) return;
@@ -636,10 +670,13 @@ function NewRun({ rates, onCancel, onSaved }: { rates: Rate[]; onCancel: () => v
         }}
       />
       {!a && !b ? (
-        <button className="dy-pick" onClick={() => both.current?.click()} disabled={busy}>
-          <b>스샷 두 장 고르기</b>
-          <small>시작 · 끝 (순서는 알아서)</small>
-        </button>
+        <>
+          <button className="dy-pick" onClick={() => both.current?.click()} disabled={busy}>
+            <b>스샷 두 장 고르기</b>
+            <small>시작 · 끝 (순서는 알아서)</small>
+          </button>
+          {lastBtn}
+        </>
       ) : (
         <>
           {[a, b].map((p, i) => (
@@ -668,6 +705,11 @@ function NewRun({ rates, onCancel, onSaved }: { rates: Rate[]; onCancel: () => v
             <button className="pill" onClick={() => setShots([b, a])} disabled={busy}>
               시작 ⇄ 끝
             </button>
+            {last?.shots.to && !(a?.read === "ok" && a.at === 0) && (
+              <button className="pill" onClick={() => void takeLast()} disabled={busy}>
+                시작 = 앞 기록 끝
+              </button>
+            )}
           </div>
           <HgPick hours={hg} set={setHg} />
           <Preview span={span} rates={rates} />
