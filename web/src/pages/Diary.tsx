@@ -31,6 +31,8 @@ interface Run {
   won: number | null;
   /** 이 줄만 따로 정한 1%당 원 */
   rate: number | null;
+  /** 이 줄 금액을 정해 둠 (헌팅그라운드 시간당, 원) */
+  fixed?: number | null;
   /** 한 줄 메모 (1시간 테스트 등) */
   memo?: string | null;
   created_at: number;
@@ -76,11 +78,12 @@ function perPct(rates: Rate[], level: number): number | null {
   if (r.per_hour !== null && r.per_hour > 0 && r.test_pct !== null && r.test_pct > 0) return r.per_hour / r.test_pct;
   return null;
 }
-type Span = Pick<Run, "lv_from" | "exp_from" | "lv_to" | "exp_to"> & { rate?: number | null };
+type Span = Pick<Run, "lv_from" | "exp_from" | "lv_to" | "exp_to"> & { rate?: number | null; fixed?: number | null };
 /** 오른 % (레벨 1 = 100%) */
 const gainOf = (r: Span) => (r.lv_to - r.lv_from) * 100 + r.exp_to - r.exp_from;
 /** 금액 (단가를 모르는 레벨이 있으면 null) */
 function valueOf(r: Span, rates: Rate[]): number | null {
+  if (r.fixed != null && r.fixed > 0) return r.fixed;
   if (r.rate != null && r.rate > 0) return gainOf(r) * r.rate;
   let sum = 0;
   for (let lv = r.lv_from; lv <= r.lv_to; lv++) {
@@ -91,6 +94,38 @@ function valueOf(r: Span, rates: Rate[]): number | null {
     sum += p * rate;
   }
   return sum;
+}
+/** 헌팅그라운드 사냥은 시간당 7,000원 (제작자 2026-11-26, 서버 server/diary.ts HG_WON) */
+const HG_WON = 7000;
+const hgMemo = (h: number) => `헌팅그라운드 사냥 ${h}시간 · 시간당 ${won(HG_WON)}원으로 정산`;
+const isHgMemo = (m?: string | null) => !!m && m.startsWith("헌팅그라운드 사냥");
+/** 이 줄이 헌그 줄이면 몇 시간 (아니면 null) */
+function hgHours(r: Run): number | null {
+  if (r.fixed && r.fixed > 0) return Math.round((r.fixed / HG_WON) * 2) / 2 || 0.5;
+  if (isHgMemo(r.memo) && r.rate) return Math.max(0.5, Math.round(((gainOf(r) * r.rate) / HG_WON) * 2) / 2);
+  return null;
+}
+/** 헌그 시간 고르기: 끄면 null */
+function HgPick({ hours, set }: { hours: number | null; set: (h: number | null) => void }) {
+  return (
+    <div className="dy-hg">
+      <label className="dy-hg-on">
+        <input type="checkbox" checked={hours !== null} onChange={(e) => set(e.target.checked ? 1 : null)} />
+        <span>헌팅그라운드 (시간당 {won(HG_WON)}원)</span>
+      </label>
+      {hours !== null && (
+        <div className="dy-hg-h">
+          <button className="pill" disabled={hours <= 0.5} onClick={() => set(Math.max(0.5, hours - 0.5))}>
+            −
+          </button>
+          <b>{hours}시간</b>
+          <button className="pill" disabled={hours >= 12} onClick={() => set(Math.min(12, hours + 0.5))}>
+            +
+          </button>
+        </div>
+      )}
+    </div>
+  );
 }
 const runValue = (r: Run, rates: Rate[]) => (r.settle_id !== null ? r.won : valueOf(r, rates));
 
@@ -314,7 +349,7 @@ function RunDetail({ r, editable, onChange }: { r: Run; editable: boolean; onCha
         <div className="dy-detail-foot">
           <small>
             {r.author}
-            {r.rate ? ` · ${won(Math.round(gainOf(r) * r.rate))}원 고정` : ""}
+            {r.fixed ? ` · ${won(r.fixed)}원 고정` : r.rate ? ` · ${won(Math.round(gainOf(r) * r.rate))}원 고정` : ""}
           </small>
           {editable && (
             <>
@@ -386,14 +421,24 @@ function Preview({ span, rates }: { span: Span | null; rates: Rate[] }) {
 function EditRun({ r, onCancel, onSaved }: { r: Run; onCancel: () => void; onSaved: () => void }) {
   const [a, setA] = useState(sideOf(r.lv_from, r.exp_from, r.t_from));
   const [b, setB] = useState(sideOf(r.lv_to, r.exp_to, r.t_to));
+  const [hg, setHg] = useState<number | null>(hgHours(r));
   const [err, setErr] = useState("");
+  const wasHg = hgHours(r) !== null;
+  const span = spanOf(a, b);
   const save = () => {
-    const s = spanOf(a, b);
+    const s = span;
     if (!s) {
       setErr("레벨과 경험치를 적어 주세요");
       return;
     }
-    api(`/api/diary/runs/${r.id}`, "PUT", { day: r.day, ...s, t_from: a.time, t_to: b.time, rate: r.rate })
+    // 헌그로 바꾸면 금액을 정해 두고 메모, 헌그를 끄면 그 메모와 단가를 지움, 그 밖에는 그대로
+    const extra =
+      hg !== null
+        ? { fixed: hg * HG_WON, memo: hgMemo(hg) }
+        : wasHg
+          ? { memo: null }
+          : { rate: r.rate };
+    api(`/api/diary/runs/${r.id}`, "PUT", { day: r.day, ...s, t_from: a.time, t_to: b.time, ...extra })
       .then(onSaved)
       .catch((e: Error) => setErr(e.message));
   };
@@ -407,6 +452,8 @@ function EditRun({ r, onCancel, onSaved }: { r: Run; onCancel: () => void; onSav
         <b>끝</b>
         <SideFields v={b} set={setB} />
       </div>
+      <HgPick hours={hg} set={setHg} />
+      {hg !== null && span && <Preview span={{ ...span, fixed: hg * HG_WON }} rates={[]} />}
       {err && <p className="dy-err">{err}</p>}
       <div className="dy-row">
         <button className="btn btn-ghost" onClick={onCancel}>
@@ -458,6 +505,7 @@ const toB64 = (blob: Blob) =>
 /** 새 기록: 스샷 두 장 고르기 -> AI 가 레벨·경험치·시각을 읽어 채움 -> 보고 고쳐 올리기 */
 function NewRun({ rates, onCancel, onSaved }: { rates: Rate[]; onCancel: () => void; onSaved: () => void }) {
   const [shots, setShots] = useState<(Shot | null)[]>([null, null]);
+  const [hg, setHg] = useState<number | null>(null);
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
   const both = useRef<HTMLInputElement>(null);
@@ -529,7 +577,8 @@ function NewRun({ rates, onCancel, onSaved }: { rates: Rate[]; onCancel: () => v
   };
 
   const [a, b] = shots;
-  const span = a && b ? spanOf(a.v, b.v) : null;
+  const base = a && b ? spanOf(a.v, b.v) : null;
+  const span = base && hg !== null ? { ...base, fixed: hg * HG_WON } : base;
   const ready = !!(a?.blob && b?.blob && a.read !== "wait" && b.read !== "wait" && span);
 
   const save = async () => {
@@ -540,7 +589,7 @@ function NewRun({ rates, onCancel, onSaved }: { rates: Rate[]; onCancel: () => v
     const day = kstDay(b.at > now - 30 * 86_400_000 && b.at <= now + 60_000 ? b.at : now);
     let id = 0;
     try {
-      ({ id } = await api<{ id: number }>("/api/diary/runs", "POST", { day, ...span, t_from: a.v.time, t_to: b.v.time }));
+      ({ id } = await api<{ id: number }>("/api/diary/runs", "POST", { day, ...span, t_from: a.v.time, t_to: b.v.time, ...(hg !== null ? { memo: hgMemo(hg) } : {}) }));
       for (const [side, p] of [
         ["from", a],
         ["to", b],
@@ -620,6 +669,7 @@ function NewRun({ rates, onCancel, onSaved }: { rates: Rate[]; onCancel: () => v
               시작 ⇄ 끝
             </button>
           </div>
+          <HgPick hours={hg} set={setHg} />
           <Preview span={span} rates={rates} />
         </>
       )}

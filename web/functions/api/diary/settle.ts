@@ -10,7 +10,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   if (!me) return NEED_LOGIN();
   if (!canUseDiary(env, me)) return NOPE();
   const [open, rates] = await Promise.all([
-    env.DB.prepare("SELECT id, lv_from, exp_from, lv_to, exp_to, rate FROM diary_runs WHERE settle_id IS NULL").all<Run>(),
+    env.DB.prepare("SELECT id, lv_from, exp_from, lv_to, exp_to, rate, fixed FROM diary_runs WHERE settle_id IS NULL").all<Run>(),
     readRates(env),
   ]);
   if (!open.results.length) return json({ error: "정산할 기록이 없어요" }, 400);

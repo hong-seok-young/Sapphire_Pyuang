@@ -116,3 +116,10 @@
 .dy-gap > span:first-child { color: #8fb4ff; font-weight: bold; }
 .dy-gap > span:nth-child(n+3) { text-align: right; }
 .dy-memo { margin: 0 4px 4px; padding: 3px 6px; font-size: 11px; color: #8fb4ff; background: rgba(111, 143, 255, 0.1); border-left: var(--px) solid #6f8fff; }
+/* 헌팅그라운드 시간당 고정 */
+.dy-hg { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px; padding: 6px 8px; background: rgba(111, 143, 255, 0.1); border-left: var(--px, 2px) solid #6f8fff; }
+.dy-hg-on { display: flex; align-items: center; gap: 6px; font-size: 13px; color: #c6d5ff; min-width: 0; }
+.dy-hg-on input { width: 16px; height: 16px; accent-color: #6f8fff; }
+.dy-hg-h { display: flex; align-items: center; gap: 8px; }
+.dy-hg-h b { min-width: 3.6em; text-align: center; font-size: 13px; color: #fff; }
+.dy-hg-h .pill { min-width: 32px; padding: 2px 8px; }

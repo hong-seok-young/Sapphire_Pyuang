@@ -13,7 +13,7 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
   if (!(await verifyGithubOidc(request, GH))) return NOPE();
   const [settles, runs, rates] = await Promise.all([
     env.DB.prepare("SELECT id, at, runs, sum, carry_in, pay, carry_out FROM diary_settles ORDER BY id").all(),
-    env.DB.prepare("SELECT id, day, lv_from, exp_from, t_from, lv_to, exp_to, t_to, rate, memo, settle_id, won FROM diary_runs ORDER BY id").all<Run & { settle_id: number | null; won: number | null }>(),
+    env.DB.prepare("SELECT id, day, lv_from, exp_from, t_from, lv_to, exp_to, t_to, rate, fixed, memo, settle_id, won FROM diary_runs ORDER BY id").all<Run & { settle_id: number | null; won: number | null }>(),
     readRates(env),
   ]);
   const list = runs.results.map((r) => ({ ...r, won: r.settle_id ? r.won : Math.round((valueOf(r, rates) ?? 0) * 1000) / 1000 }));

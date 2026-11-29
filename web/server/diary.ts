@@ -35,7 +35,12 @@ export interface Run {
   exp_to: number;
   /** 이 줄만 따로 정한 1%당 원 (있으면 레벨 단가 대신 오른 % 전체에) */
   rate?: number | null;
+  /** 이 줄 금액을 정해 둠 (헌팅그라운드 시간당 등, 원). 있으면 경험치와 상관없이 이 값 */
+  fixed?: number | null;
 }
+
+/** 헌팅그라운드 사냥은 시간당 이 금액 (제작자 2026-11-26) */
+export const HG_WON = 7000;
 
 /** 그 레벨의 1%당 원 (모르면 null) */
 export function perPct(rates: Rate[], level: number): number | null {
@@ -59,6 +64,7 @@ export function gains(run: Run): { level: number; pct: number }[] {
 
 /** 그 줄의 금액 (단가를 모르는 레벨이 있으면 null) */
 export function valueOf(run: Run, rates: Rate[]): number | null {
+  if (run.fixed != null && run.fixed > 0) return run.fixed;
   if (run.rate != null && run.rate > 0) return gains(run).reduce((t, g) => t + g.pct, 0) * run.rate;
   let won = 0;
   for (const g of gains(run)) {
@@ -92,7 +98,11 @@ export function readRun(b: Record<string, unknown>) {
   if (lv_to < lv_from || lv_to - lv_from > 5) return "끝 레벨이 맞지 않아요";
   const rate = num(b.rate, 1, 10_000_000);
   if (rate === undefined) return "단가가 맞지 않아요";
-  return { day, lv_from, exp_from, lv_to, exp_to, t_from: clock(b.t_from), t_to: clock(b.t_to), rate };
+  const fixed = num(b.fixed, 1, 10_000_000);
+  if (fixed === undefined) return "금액이 맞지 않아요";
+  // memo: 보낸 때만 바꾼다 (null = 지움)
+  const memo = b.memo === undefined ? undefined : typeof b.memo === "string" && b.memo.trim() ? b.memo.trim().slice(0, 120) : null;
+  return { day, lv_from, exp_from, lv_to, exp_to, t_from: clock(b.t_from), t_to: clock(b.t_to), rate: fixed ? null : rate, fixed, memo };
 }
 
 export async function readRates(env: Env): Promise<Rate[]> {

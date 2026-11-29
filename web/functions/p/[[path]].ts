@@ -17,6 +17,7 @@ interface Row {
   t_to: string;
   won: number | null;
   rate: number | null;
+  fixed: number | null;
   memo: string | null;
 }
 interface Settle {
@@ -75,7 +76,7 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env, params })
     env.DB.prepare("SELECT id, at, runs, sum, carry_in, pay, carry_out FROM diary_settles WHERE id = ?").bind(share.settle_id).first<Settle>(),
     env.DB.prepare("SELECT level, per_pct, per_hour, test_pct FROM diary_rates").all<Rate>(),
     env.DB.prepare(
-      "SELECT id, day, lv_from, exp_from, t_from, lv_to, exp_to, t_to, won, rate, memo FROM diary_runs WHERE settle_id = ? ORDER BY day, lv_from, exp_from, id",
+      "SELECT id, day, lv_from, exp_from, t_from, lv_to, exp_to, t_to, won, rate, fixed, memo FROM diary_runs WHERE settle_id = ? ORDER BY day, lv_from, exp_from, id",
     )
       .bind(share.settle_id)
       .all<Row>(),
@@ -91,7 +92,7 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env, params })
 
   const rates = rateRows.results;
   // 이 정산에 든 레벨의 단가 (줄마다 따로 정한 단가는 그 줄에)
-  const levels = [...new Set(runs.results.filter((r) => !(r.rate && r.rate > 0)).flatMap((r) => Array.from({ length: r.lv_to - r.lv_from + 1 }, (_, k) => r.lv_from + k)))].sort((a, b) => a - b);
+  const levels = [...new Set(runs.results.filter((r) => !(r.rate && r.rate > 0) && !(r.fixed && r.fixed > 0)).flatMap((r) => Array.from({ length: r.lv_to - r.lv_from + 1 }, (_, k) => r.lv_from + k)))].sort((a, b) => a - b);
   const priceRows = levels
     .map((lv) => {
       const p = perPct(rates, lv);
@@ -101,6 +102,7 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env, params })
     .join("");
   // 줄마다 단가: 그 줄만 정한 단가, 한 레벨이면 그 레벨 단가, 레벨이 오른 줄은 레벨마다
   const rowPrice = (r: Row, per: number) => {
+    if (r.fixed && r.fixed > 0) return `${won(r.fixed)}원 고정`;
     if (r.rate && r.rate > 0) return `${won(Math.round(gain(r) * r.rate))}원 고정`;
     if (r.lv_from === r.lv_to) return `Lv.${r.lv_from} ${esc(priceText(rates, r.lv_from, perPct(rates, r.lv_from) ?? per))}`;
     return Array.from({ length: r.lv_to - r.lv_from + 1 }, (_, k) => r.lv_from + k)
