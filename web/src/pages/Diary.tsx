@@ -97,31 +97,50 @@ function valueOf(r: Span, rates: Rate[]): number | null {
 }
 /** 헌팅그라운드 사냥은 시간당 7,000원 (제작자 2026-11-26, 서버 server/diary.ts HG_WON) */
 const HG_WON = 7000;
-const hgMemo = (h: number) => `헌팅그라운드 사냥 ${h}시간 · 시간당 ${won(HG_WON)}원으로 정산`;
+/** 헌그 시간 글자 (90 -> '1시간 30분') */
+const hgTime = (min: number) => {
+  const h = Math.floor(min / 60);
+  const m = min % 60;
+  return [h ? `${h}시간` : "", m ? `${m}분` : ""].filter(Boolean).join(" ") || "0분";
+};
+/** 헌그 금액 (분 단위, 원 반올림) */
+const hgWon = (min: number) => Math.round((min * HG_WON) / 60);
+const hgMemo = (min: number) => `헌팅그라운드 사냥 ${hgTime(min)} · 시간당 ${won(HG_WON)}원으로 정산`;
 const isHgMemo = (m?: string | null) => !!m && m.startsWith("헌팅그라운드 사냥");
-/** 이 줄이 헌그 줄이면 몇 시간 (아니면 null) */
-function hgHours(r: Run): number | null {
-  if (r.fixed && r.fixed > 0) return Math.round((r.fixed / HG_WON) * 2) / 2 || 0.5;
-  if (isHgMemo(r.memo) && r.rate) return Math.max(0.5, Math.round(((gainOf(r) * r.rate) / HG_WON) * 2) / 2);
+/** 이 줄이 헌그 줄이면 몇 분 (아니면 null) */
+function hgMinutes(r: Run): number | null {
+  if (r.fixed && r.fixed > 0) return Math.max(1, Math.round((r.fixed / HG_WON) * 60));
+  if (isHgMemo(r.memo) && r.rate) return Math.max(1, Math.round(((gainOf(r) * r.rate) / HG_WON) * 60));
   return null;
 }
-/** 헌그 시간 고르기: 끄면 null */
-function HgPick({ hours, set }: { hours: number | null; set: (h: number | null) => void }) {
+/** 헌그 시간 적기 (시간 · 분, 처음 1시간): 끄면 null */
+function HgPick({ minutes, set }: { minutes: number | null; set: (m: number | null) => void }) {
+  const [h, setH] = useState(minutes === null ? "1" : String(Math.floor(minutes / 60)));
+  const [m, setM] = useState(minutes === null ? "0" : String(minutes % 60));
+  const put = (hs: string, ms: string) => {
+    setH(hs);
+    setM(ms);
+    set((Number(hs) || 0) * 60 + Math.min(59, Number(ms) || 0));
+  };
   return (
     <div className="dy-hg">
       <label className="dy-hg-on">
-        <input type="checkbox" checked={hours !== null} onChange={(e) => set(e.target.checked ? 1 : null)} />
+        <input
+          type="checkbox"
+          checked={minutes !== null}
+          onChange={(e) => {
+            if (!e.target.checked) return set(null);
+            put(h || "1", m || "0");
+          }}
+        />
         <span>헌팅그라운드 (시간당 {won(HG_WON)}원)</span>
       </label>
-      {hours !== null && (
+      {minutes !== null && (
         <div className="dy-hg-h">
-          <button className="pill" disabled={hours <= 0.5} onClick={() => set(Math.max(0.5, hours - 0.5))}>
-            −
-          </button>
-          <b>{hours}시간</b>
-          <button className="pill" disabled={hours >= 12} onClick={() => set(Math.min(12, hours + 0.5))}>
-            +
-          </button>
+          <input className="mk-input" inputMode="numeric" value={h} onChange={(e) => put(e.target.value.replace(/\D/g, "").slice(0, 2), m)} />
+          <em>시간</em>
+          <input className="mk-input" inputMode="numeric" value={m} onChange={(e) => put(h, e.target.value.replace(/\D/g, "").slice(0, 2))} />
+          <em>분</em>
         </div>
       )}
     </div>
@@ -425,9 +444,9 @@ function Preview({ span, rates }: { span: Span | null; rates: Rate[] }) {
 function EditRun({ r, onCancel, onSaved }: { r: Run; onCancel: () => void; onSaved: () => void }) {
   const [a, setA] = useState(sideOf(r.lv_from, r.exp_from, r.t_from));
   const [b, setB] = useState(sideOf(r.lv_to, r.exp_to, r.t_to));
-  const [hg, setHg] = useState<number | null>(hgHours(r));
+  const [hg, setHg] = useState<number | null>(hgMinutes(r));
   const [err, setErr] = useState("");
-  const wasHg = hgHours(r) !== null;
+  const wasHg = hgMinutes(r) !== null;
   const span = spanOf(a, b);
   const save = () => {
     const s = span;
@@ -435,10 +454,14 @@ function EditRun({ r, onCancel, onSaved }: { r: Run; onCancel: () => void; onSav
       setErr("레벨과 경험치를 적어 주세요");
       return;
     }
+    if (hg !== null && hg <= 0) {
+      setErr("헌그 시간을 적어 주세요");
+      return;
+    }
     // 헌그로 바꾸면 금액을 정해 두고 메모, 헌그를 끄면 그 메모와 단가를 지움, 그 밖에는 그대로
     const extra =
       hg !== null
-        ? { fixed: hg * HG_WON, memo: hgMemo(hg) }
+        ? { fixed: hgWon(hg), memo: hgMemo(hg) }
         : wasHg
           ? { memo: null }
           : { rate: r.rate };
@@ -456,8 +479,8 @@ function EditRun({ r, onCancel, onSaved }: { r: Run; onCancel: () => void; onSav
         <b>끝</b>
         <SideFields v={b} set={setB} />
       </div>
-      <HgPick hours={hg} set={setHg} />
-      {hg !== null && span && <Preview span={{ ...span, fixed: hg * HG_WON }} rates={[]} />}
+      <HgPick minutes={hg} set={setHg} />
+      {hg !== null && hg > 0 && span && <Preview span={{ ...span, fixed: hgWon(hg) }} rates={[]} />}
       {err && <p className="dy-err">{err}</p>}
       <div className="dy-row">
         <button className="btn btn-ghost" onClick={onCancel}>
@@ -612,8 +635,8 @@ function NewRun({ rates, last, onCancel, onSaved }: { rates: Rate[]; last?: Run;
 
   const [a, b] = shots;
   const base = a && b ? spanOf(a.v, b.v) : null;
-  const span = base && hg !== null ? { ...base, fixed: hg * HG_WON } : base;
-  const ready = !!(a?.blob && b?.blob && a.read !== "wait" && b.read !== "wait" && span);
+  const span = base && hg !== null && hg > 0 ? { ...base, fixed: hgWon(hg) } : base;
+  const ready = !!(a?.blob && b?.blob && a.read !== "wait" && b.read !== "wait" && span && (hg === null || hg > 0));
 
   const save = async () => {
     if (!a?.blob || !b?.blob || !span) return;
@@ -623,7 +646,7 @@ function NewRun({ rates, last, onCancel, onSaved }: { rates: Rate[]; last?: Run;
     const day = kstDay(b.at > now - 30 * 86_400_000 && b.at <= now + 60_000 ? b.at : now);
     let id = 0;
     try {
-      ({ id } = await api<{ id: number }>("/api/diary/runs", "POST", { day, ...span, t_from: a.v.time, t_to: b.v.time, ...(hg !== null ? { memo: hgMemo(hg) } : {}) }));
+      ({ id } = await api<{ id: number }>("/api/diary/runs", "POST", { day, ...span, t_from: a.v.time, t_to: b.v.time, ...(hg !== null && hg > 0 ? { memo: hgMemo(hg) } : {}) }));
       for (const [side, p] of [
         ["from", a],
         ["to", b],
@@ -711,7 +734,7 @@ function NewRun({ rates, last, onCancel, onSaved }: { rates: Rate[]; last?: Run;
               </button>
             )}
           </div>
-          <HgPick hours={hg} set={setHg} />
+          <HgPick minutes={hg} set={setHg} />
           <Preview span={span} rates={rates} />
         </>
       )}

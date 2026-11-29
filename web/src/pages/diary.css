@@ -121,7 +121,8 @@
 .dy-hg-on { display: flex; align-items: center; gap: 6px; font-size: 13px; color: #c6d5ff; min-width: 0; }
 .dy-hg-on input { width: 16px; height: 16px; accent-color: #6f8fff; }
 .dy-hg-h { display: flex; align-items: center; gap: 8px; }
-.dy-hg-h b { min-width: 3.6em; text-align: center; font-size: 13px; color: #fff; }
-.dy-hg-h .pill { min-width: 32px; padding: 2px 8px; }
+.dy-hg-h { gap: 4px; }
+.dy-hg-h input { width: 3.2em; text-align: center; padding: 3px 4px; }
+.dy-hg-h em { font-style: normal; font-size: 12px; color: #c6d5ff; }
 .dy-pick-last { margin-top: 6px; border-color: rgba(111, 143, 255, 0.6); }
 .dy-pick-last b { color: #c6d5ff; }
