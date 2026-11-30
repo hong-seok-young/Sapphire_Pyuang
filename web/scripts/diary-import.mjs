@@ -105,7 +105,7 @@ if (existsSync(LIST)) {
     const at = Date.parse(`${r.day}T12:00:00+09:00`) || Date.now();
     const id = `(SELECT MAX(id) FROM diary_runs WHERE author = ${q(r.author)} AND created_at = ${at})`;
     const lines = [
-      `INSERT INTO diary_runs (author, day, lv_from, exp_from, t_from, lv_to, exp_to, t_to, rate, memo, created_at, updated_at) VALUES (${q(r.author)}, ${q(r.day)}, ${n(r.lv_from)}, ${n(r.exp_from)}, ${r.t_from ? q(r.t_from) : "NULL"}, ${n(r.lv_to)}, ${n(r.exp_to)}, ${r.t_to ? q(r.t_to) : "NULL"}, ${n(r.rate)}, ${r.memo ? q(r.memo) : "NULL"}, ${at}, ${at});`,
+      `INSERT INTO diary_runs (author, day, lv_from, exp_from, t_from, lv_to, exp_to, t_to, rate, memo, created_at, updated_at) VALUES (${q(r.author)}, ${q(r.day)}, ${n(r.lv_from)}, ${n(r.exp_from)}, ${q(r.t_from)}, ${n(r.lv_to)}, ${n(r.exp_to)}, ${q(r.t_to)}, ${n(r.rate)}, ${r.memo ? q(r.memo) : "NULL"}, ${at}, ${at});`,
     ];
     lines.push(...shotLines(r, id, at));
     // 이미 받은 돈: 이 줄 금액(gain x rate)으로 정산 한 줄, 1000원 아래는 이월 (앱의 정산과 같은 셈)
