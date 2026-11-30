@@ -505,6 +505,17 @@ if (!queryFirst("SELECT 1 AS ok FROM setup WHERE key = 'char_share_puang_bone_20
   }
 }
 
+// 1군 성장코인샵 오픈 (제작자 2026-11-30 '이미 하고 있는데', '오픈해야지': 1군 성장 이벤트가 11/26 부터 돌고 있는데 담당자 '오픈'이 꺼져 있어
+// 길드원(뼈 계정 등)에게는 홈 칸이 2군으로만 보이고 1군에 못 들어왔다). 한 번만 g1open = 1 (setup 'gcoin1_open_20261130'). 그 뒤 담당자가 끄면 그대로 둔다
+if (!queryFirst("SELECT 1 AS ok FROM setup WHERE key = 'gcoin1_open_20261130'")?.ok) {
+  const was = queryFirst("SELECT value FROM gc_settings WHERE key = 'g1open'")?.value;
+  runSql([
+    "INSERT INTO gc_settings (key, value) VALUES ('g1open', 1) ON CONFLICT (key) DO UPDATE SET value = 1;",
+    `INSERT OR REPLACE INTO setup (key, done_at) VALUES ('gcoin1_open_20261130', ${Date.now()});`,
+  ]);
+  console.log(`1군 성장코인샵 오픈 (전에는 ${was === 1 ? "이미 열림" : "닫힘"})`);
+}
+
 // 뼈 캐릭터 도감 완료 (제작자 2026-11-25 '뼈 캐릭터 도감 완료된 거 영상 녹화한 거 줄 테니까 뼈 앱 계정에 내 도감에 완료 처리'):
 // 비공개 자료 도감/뼈_완료_20261125.json(영상에서 읽은 완료 481개, dex.json 항목 이름)을 dex_done 에 넣는다. 이미 체크한 것과 합치고 고친 때는 지금.
 // 한 번만 (setup 'dex_done_bone_20261125'). 계정이 없으면 다음 배포에 다시 본다
