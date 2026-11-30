@@ -22,6 +22,9 @@ const json = (out) => JSON.parse(out.slice(out.indexOf("[")));
 /** 기록 r 의 시작·끝 사진을 run_id(SQL 식) 줄에 넣는 SQL (D1 한 줄 100KB 한도 때문에 조각으로 이어 붙인다) */
 function shotLines(r, id, at) {
   const out = [];
+  // from_prev: 시작 사진 = 이 기록 시작 경험치에서 끝난 앞 기록의 끝 사진 (앱에서 올린 기록이라 파일이 없을 때)
+  if (r.from_prev)
+    out.push(`INSERT INTO diary_shots (run_id, side, type, size, data, created_at) SELECT ${id}, 'from', type, size, data, ${at} FROM diary_shots WHERE side = 'to' AND run_id = (SELECT MAX(id) FROM diary_runs WHERE lv_to = ${n(r.lv_from)} AND ABS(exp_to - ${n(r.exp_from)}) < 0.0005);`);
   for (const side of ["from", "to"]) {
     const p = r[side] && join(DATA, r[side]);
     if (!p || !existsSync(p)) continue;
@@ -102,7 +105,7 @@ if (existsSync(LIST)) {
     const at = Date.parse(`${r.day}T12:00:00+09:00`) || Date.now();
     const id = `(SELECT MAX(id) FROM diary_runs WHERE author = ${q(r.author)} AND created_at = ${at})`;
     const lines = [
-      `INSERT INTO diary_runs (author, day, lv_from, exp_from, t_from, lv_to, exp_to, t_to, rate, memo, created_at, updated_at) VALUES (${q(r.author)}, ${q(r.day)}, ${n(r.lv_from)}, ${n(r.exp_from)}, ${q(r.t_from)}, ${n(r.lv_to)}, ${n(r.exp_to)}, ${q(r.t_to)}, ${n(r.rate)}, ${r.memo ? q(r.memo) : "NULL"}, ${at}, ${at});`,
+      `INSERT INTO diary_runs (author, day, lv_from, exp_from, t_from, lv_to, exp_to, t_to, rate, memo, created_at, updated_at) VALUES (${q(r.author)}, ${q(r.day)}, ${n(r.lv_from)}, ${n(r.exp_from)}, ${r.t_from ? q(r.t_from) : "NULL"}, ${n(r.lv_to)}, ${n(r.exp_to)}, ${r.t_to ? q(r.t_to) : "NULL"}, ${n(r.rate)}, ${r.memo ? q(r.memo) : "NULL"}, ${at}, ${at});`,
     ];
     lines.push(...shotLines(r, id, at));
     // 이미 받은 돈: 이 줄 금액(gain x rate)으로 정산 한 줄, 1000원 아래는 이월 (앱의 정산과 같은 셈)
