@@ -89,6 +89,13 @@ function load(me: Me): Form {
   return def;
 }
 
+/** 숫자만, 소수점은 한 번만 (1.2.3 이 0 으로 셈해지던 것) */
+const clean = (v: string, dec?: boolean) => {
+  const t = v.replace(dec ? /[^\d.]/g : /[^\d]/g, "");
+  const i = t.indexOf(".");
+  return (i < 0 ? t : t.slice(0, i + 1) + t.slice(i + 1).replace(/\./g, "")).slice(0, 8);
+};
+
 const n = (s: string) => {
   const v = Number(s);
   return s.trim() && Number.isFinite(v) ? v : 0;
@@ -176,7 +183,7 @@ export function HpCalcPage({ me }: { me: Me }) {
                   inputMode={fd.dec ? "decimal" : "numeric"}
                   value={f[fd.k]}
                   placeholder={fd.hint ?? "0"}
-                  onChange={(e) => set(fd.k, e.target.value.replace(fd.dec ? /[^\d.]/g : /[^\d]/g, "").slice(0, 8))}
+                  onChange={(e) => set(fd.k, clean(e.target.value, fd.dec))}
                 />
               </label>
             ))}
