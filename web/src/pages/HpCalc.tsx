@@ -1,7 +1,7 @@
 // 피축캘 계산기 (개발중, 제작자 2026-12-02 '이걸로 피축캘 계산기 하나 버튼 만들어주라'): 레벨업 한 번에 오르는 체력(성장 체력)을 거꾸로 셈해
 // 피축(축복) · 피저주인지 본다. 식과 표는 카페 iOS '아이모 레벨 성장 체력 계산기'(글 345584) 엑셀 26.09.22 그대로
 // (원본 자료/링크/카페/345584_아이모_성장_체력_계산기_26.09.22.xlsx, 기록 자료/제공/성장_체력.md):
-//   성장 체력 = ((현재 체력 - 도감 체력 + - 이벤트 도감 체력 + - 길드 혜택 체력) / (1 + (도감 체력 % + 체력 단련 %) / 100) - 1레벨 체력) / (레벨 - 1)
+//   성장 체력 = ((현재 체력 - 도감 체력 + - 이벤트 도감 체력 + - 길드 혜택 체력(1군 Lv.9 30 · 2군 Lv.6 25)) / (1 + (도감 체력 % + 체력 단련 %) / 100) - 1레벨 체력) / (레벨 - 1)
 // 1레벨 체력과 등급(저주 · 이하 · 평균 · 이상 · 축복)은 직업·스탯마다 엑셀 표. 등급은 ±0.5~1 차이가 있을 수 있다 (작성자).
 // 사람이 적는 계산기라 게임을 읽지 않는다. 적은 값은 계정마다 이 기기와 서버(src/userSync.ts 'sapphire.hpcalc.')에 둔다.
 import { useEffect, useState } from "react";
@@ -49,12 +49,18 @@ interface Form {
 }
 const FIELDS: { k: keyof Form; label: string; hint?: string; dec?: boolean }[] = [
   { k: "level", label: "레벨" },
-  { k: "hp", label: "현재 체력", hint: "장비·보석·펫·버프 뺀 값" },
+  { k: "hp", label: "현재 체력 · 아이템 다 뺀 체력", hint: "장비·보석·펫·코스튬·버프 모두 뺀 값" },
   { k: "dex", label: "도감 체력 +", dec: true },
   { k: "ev", label: "이벤트 도감 +", dec: true },
   { k: "pct", label: "도감 체력 %", dec: true },
-  { k: "guild", label: "길드 혜택 +" },
 ];
+/** 길드 혜택 체력 (제작자 2026-12-02 '2군은 6렙 1군은 9렙이야', 게임 혜택 표: Lv.6 체력 25 · Lv.9 체력 30) */
+const GUILDS = [
+  { v: "main", name: "1군", lv: 9, hp: 30 },
+  { v: "second", name: "2군", lv: 6, hp: 25 },
+  { v: "none", name: "없음", lv: 0, hp: 0 },
+] as const;
+const guildHp = (g: string) => GUILDS.find((x) => x.v === g)?.hp ?? 0;
 
 const storeKey = (id: string) => `sapphire.hpcalc.${id}`;
 function load(me: Me): Form {
@@ -66,12 +72,17 @@ function load(me: Me): Form {
     dex: "",
     ev: "",
     pct: "",
-    guild: "",
+    guild: me.guild ?? "main",
     train: "0",
   };
   try {
     const raw = localStorage.getItem(storeKey(me.id));
-    if (raw) return { ...def, ...(JSON.parse(raw) as Partial<Form>) };
+    if (raw) {
+      const f = { ...def, ...(JSON.parse(raw) as Partial<Form>) };
+      // 예전 판은 길드 체력을 숫자로 적었다
+      if (!GUILDS.some((x) => x.v === f.guild)) f.guild = def.guild;
+      return f;
+    }
   } catch {
     /* 저장소를 못 쓰면 처음 값 */
   }
@@ -90,7 +101,7 @@ export function growthHp(f: Form, base: number): number | null {
   const hp = n(f.hp);
   if (lv < 2 || hp <= 0) return null;
   const mult = 1 + (n(f.pct) + n(f.train)) / 100;
-  return ((hp - n(f.dex) - n(f.ev) - n(f.guild)) / mult - base) / (lv - 1);
+  return ((hp - n(f.dex) - n(f.ev) - guildHp(f.guild)) / mult - base) / (lv - 1);
 }
 
 /** 등급: 축복 값 이상이면 축복, 아니면 저주 ~ 이상 중 가장 가까운 것 (같으면 높은 쪽) */
@@ -165,6 +176,16 @@ export function HpCalcPage({ me }: { me: Me }) {
                 />
               </label>
             ))}
+            <div className="hpc-field hpc-field-wide hpc-guild">
+              <span>길드 혜택</span>
+              <div className="pill-row">
+                {GUILDS.map((g) => (
+                  <button key={g.v} type="button" className={"pill" + (f.guild === g.v ? " pill-on" : "")} onClick={() => set("guild", g.v)}>
+                    {g.lv ? `${g.name} · 체력 ${g.hp}` : g.name}
+                  </button>
+                ))}
+              </div>
+            </div>
             {b.job === "전사" && (
               <div className="hpc-field hpc-train">
                 <span>체력 단련 %</span>
