@@ -187,7 +187,7 @@ const HallPage = lazy(() => CHUNKS.Hall().then((m) => ({ default: m.HallPage }))
 function prefetchPages(staff: boolean, master: boolean, logViewer = master) {
   const conn = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
   if (conn?.saveData || /(^|-)2g$/.test(conn?.effectiveType ?? "")) return () => undefined;
-  const list: (keyof typeof CHUNKS)[] = ["Board", "Ranking", "Market", "Todo", "GuildDungeon", "Requests", "Rental", "Enhance", "DevRequests", "Trend", "Dex", "Simulator", "Chat", "Profile", "Alerts", "Official"];
+  const list: (keyof typeof CHUNKS)[] = ["Board", "Ranking", "Market", "Todo", "GuildDungeon", "Requests", "Rental", "Enhance", "DevRequests", "Trend", "Dex", "Simulator", "HpCalc", "Chat", "Profile", "Alerts", "Official"];
   if (GCOIN_OPEN) list.push("GrowthShop");
   if (DONATE_OPEN) list.push("Hall", "Donate");
   if (staff) list.push("Admin");
@@ -620,7 +620,7 @@ function Wiki({
   // 도감 계산기 (개발중, 제작자 요청 2026-11-10): 제작자 도감 영상을 옮긴 항목으로 완료 효과 합계와 필요 재료. 미리 보는 사람만
   else if (page === "dex") body = <DexPage wiki={wiki} me={me} />;
   else if (page === "damage") body = canPreview(me) ? <DamagePage wiki={wiki} me={me} /> : <DevSoon title="데미지 계산기" />;
-  else if (page === "hpcalc") body = canPreview(me) ? <HpCalcPage me={me} /> : <DevSoon title="피축캘 계산기" />;
+  else if (page === "hpcalc") body = <HpCalcPage me={me} />;
   // 강화 비교 (제작자 요청 2026-11-04, 2026-11-05 모두에게 열었다): 두 무기(+강)의 데미지와 몇 % 강해지는지
   else if (page === "enhance") body = <EnhancePage wiki={wiki} query={route.query} me={me} />;
   // 확률 시뮬레이터 개발 중판은 미리 보는 사람(길드마스터·오피서·달팽이·간다이, launcher.ts canPreview), 테스트판은 앱개발자(와 테스트 계정)만 (제작자 2026-11-04 '도플갱어로')

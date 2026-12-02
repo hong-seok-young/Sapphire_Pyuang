@@ -234,7 +234,70 @@ export function HpCalcPage({ me }: { me: Me }) {
             <p className="hpc-empty">{n(f.hp) > 0 && n(f.level) >= 2 ? "값을 확인해 주세요" : "레벨과 현재 체력을 적어 주세요"}</p>
           )}
         </section>
+        <Formula f={f} b={b} ok={ok} />
       </div>
     </>
+  );
+}
+
+const n2 = (v: number) => fmt(v, 2);
+
+/** 접는 칸: 계산식과 지금 값을 넣은 단계 (제작자 2026-12-02 '계산식 참조할 수 있게 접이식으로 설명과 식, 보기 쉽게') */
+function Formula({ f, b, ok }: { f: Form; b: Build; ok: boolean }) {
+  const [open, setOpen] = useState(false);
+  const lv = n(f.level);
+  const hp = n(f.hp);
+  const plus = n(f.dex) + n(f.ev) + guildHp(f.guild);
+  const pct = n(f.pct) + n(f.train);
+  const mult = 1 + pct / 100;
+  const a = hp - plus;
+  const c = a / mult;
+  const d = c - b.base;
+  const steps: [string, string][] = ok
+    ? [
+        ["더하기 값 빼기", `${hp} − ${n(f.dex)} − ${n(f.ev)} − ${guildHp(f.guild)} = ${n2(a)}`],
+        ["% 나누기", `${n2(a)} ÷ ${mult.toFixed(4).replace(/0+$/, "").replace(/\.$/, "")} = ${n2(c)}`],
+        ["1레벨 체력 빼기", `${n2(c)} − ${b.base} = ${n2(d)}`],
+        ["레벨업 횟수로 나누기", `${n2(d)} ÷ ${lv - 1} = ${n2(d / (lv - 1))}`],
+      ]
+    : [];
+  return (
+    <section className="enh-card hpc-formula">
+      <button type="button" className="hpc-fold" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <span>계산식</span>
+        <i className={open ? "hpc-fold-on" : ""}>▾</i>
+      </button>
+      {open && (
+        <div className="hpc-fbody">
+          <div className="hpc-eq">
+            <b>성장 체력 =</b>
+            <span className="hpc-frac">
+              <span>
+                ( 현재 체력 − 도감 체력 + − 이벤트 도감 + − 길드 혜택 ) ÷ ( 1 + 도감 체력 % ÷ 100 ) − 1레벨 체력
+              </span>
+              <span>레벨 − 1</span>
+            </span>
+          </div>
+          <ul className="hpc-notes">
+            <li>현재 체력은 장비·보석·펫·코스튬·버프를 모두 뺀 값</li>
+            <li>도감 체력 % 는 1레벨 체력과 레벨업 체력 모두에 곱해지고, 도감 체력 +·길드 혜택은 % 를 받지 않는다</li>
+            <li>길드 혜택 체력: 1군(길드 Lv.9) 30 · 2군(Lv.6) 25</li>
+            {b.job === "전사" && <li>전사 체력 단련 % 는 도감 체력 % 에 더한다</li>}
+            <li>1레벨 체력: {b.name} {b.base} ({b.stat})</li>
+          </ul>
+          {ok && (
+            <ol className="hpc-steps">
+              {steps.map(([k, v]) => (
+                <li key={k}>
+                  <span>{k}</span>
+                  <b>{v}</b>
+                </li>
+              ))}
+            </ol>
+          )}
+          <p className="hpc-src">카페 iOS 성장 체력 계산기 (26.09.22)</p>
+        </div>
+      )}
+    </section>
   );
 }
