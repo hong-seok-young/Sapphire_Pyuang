@@ -96,11 +96,15 @@ const n = (s: string) => {
 const fmt = (v: number, d = 2) => v.toLocaleString("ko-KR", { minimumFractionDigits: d, maximumFractionDigits: d });
 
 /** 성장 체력 = ((현재 - 도감 + - 이벤트 + - 길드) / (1 + (% + 단련 %) / 100) - 1렙 체력) / (레벨 - 1) */
-export function growthHp(f: Form, base: number): number | null {
+/** 체력 단련 % 는 전사만 (다른 직업으로 바꿔도 전에 고른 값이 남아 있어 곱해지던 것, 제작자 2026-12-02 '아닌데') */
+const trainOf = (f: Form, b: Build) => (b.job === "전사" ? n(f.train) : 0);
+
+export function growthHp(f: Form, b: Build): number | null {
+  const base = b.base;
   const lv = n(f.level);
   const hp = n(f.hp);
   if (lv < 2 || hp <= 0) return null;
-  const mult = 1 + (n(f.pct) + n(f.train)) / 100;
+  const mult = 1 + (n(f.pct) + trainOf(f, b)) / 100;
   return ((hp - n(f.dex) - n(f.ev) - guildHp(f.guild)) / mult - base) / (lv - 1);
 }
 
@@ -123,7 +127,7 @@ export function HpCalcPage({ me }: { me: Me }) {
   }, [f, me.id]);
   const b = BUILDS.find((x) => x.key === f.build) ?? BUILDS[1];
   const set = (k: keyof Form, v: string) => setF((p) => ({ ...p, [k]: v }));
-  const v = growthHp(f, b.base);
+  const v = growthHp(f, b);
   const ok = v !== null && Number.isFinite(v) && v > 0 && v < 100;
   const gi = ok ? gradeOf(v!, b.grade) : -1;
   // 막대: 저주 - 1 ~ 축복 + 1 사이에서 지금 값 자리
@@ -131,7 +135,7 @@ export function HpCalcPage({ me }: { me: Me }) {
   const hi = b.grade[4] + 1;
   const at = (x: number) => Math.max(0, Math.min(100, ((x - lo) / (hi - lo)) * 100));
   const lv = n(f.level);
-  const mult = 1 + (n(f.pct) + n(f.train)) / 100;
+  const mult = 1 + (n(f.pct) + trainOf(f, b)) / 100;
   // 평균 성장 체력과 견준 지금 체력 차이 (레벨이 오른 만큼, 도감 % 까지 곱해서)
   const vsAvg = ok && lv > 1 ? (v! - b.grade[2]) * (lv - 1) * mult : 0;
   return (
@@ -248,7 +252,7 @@ function Formula({ f, b, ok }: { f: Form; b: Build; ok: boolean }) {
   const lv = n(f.level);
   const hp = n(f.hp);
   const plus = n(f.dex) + n(f.ev) + guildHp(f.guild);
-  const pct = n(f.pct) + n(f.train);
+  const pct = n(f.pct) + trainOf(f, b);
   const mult = 1 + pct / 100;
   const a = hp - plus;
   const c = a / mult;
