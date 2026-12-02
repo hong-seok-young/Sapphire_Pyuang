@@ -91,6 +91,7 @@ export const TITLE_EN: Record<string, string> = {
   게시판: "NOTICE BOARD",
   "강화 비교": "WEAPON COMPARE",
   "데미지 계산기": "DAMAGE CALC",
+  "피축캘 계산기": "HP GROWTH",
   "시세 동향": "MARKET TREND",
   "도감 계산기": "DEX CALC",
   "개발 요청": "DEV REQUEST",

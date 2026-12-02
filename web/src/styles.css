@@ -5666,3 +5666,45 @@ a.cf-at { color: #9fb4ff; }
 }
 @keyframes dexbk-in { from { opacity: 0; transform: translate(-50%, 8px); } to { opacity: 1; transform: translate(-50%, 0); } }
 @media (prefers-reduced-motion: reduce) { .dexbk-toast { animation: none; } }
+
+/* 피축캘 계산기 (pages/HpCalc.tsx, 개발중 2026-12-02) */
+.hpc { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.hpc-card { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.hpc-jobs { grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0; }
+.hpc-builds { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 5px; }
+.hpc-build { display: grid; gap: 1px; min-width: 0; padding: 5px 3px; text-align: center; background: var(--lo); color: var(--muted); border: 2px solid var(--edge); cursor: pointer; }
+.hpc-build b { font-size: 13px; color: inherit; white-space: nowrap; }
+.hpc-build small { font-size: 10px; white-space: nowrap; }
+.hpc-build-on { color: var(--gold); border-color: var(--gold); background: var(--hi); }
+.hpc-build:active { transform: scale(0.96); }
+.hpc-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.hpc-field { display: grid; gap: 2px; min-width: 0; font-size: 11px; color: var(--muted); }
+.hpc-field input { min-width: 0; width: 100%; height: 30px; font-size: 16px; padding: 0 8px; }
+.hpc-field-wide { grid-column: 1 / -1; }
+.hpc-train .pill-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+.hpc-train .pill { min-width: 0; padding: 4px 0; }
+.hpc-result { --g: var(--muted); display: grid; gap: 10px; }
+.hpc-g0 { --g: var(--red); }
+.hpc-g1 { --g: #ff9d6b; }
+.hpc-g2 { --g: var(--edge-2, #d7d2f5); }
+.hpc-g3 { --g: #7fe3b2; }
+.hpc-g4 { --g: var(--gold); }
+.hpc-top { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 12px; }
+.hpc-num { display: grid; justify-items: center; }
+.hpc-num small, .hpc-grade small { font-size: 11px; color: var(--muted); }
+.hpc-num b { font-size: 30px; line-height: 1.1; color: var(--g); text-shadow: 2px 2px 0 var(--edge); }
+.hpc-grade { display: grid; gap: 2px; min-width: 0; }
+.hpc-grade b { font-size: 22px; color: var(--g); text-shadow: 2px 2px 0 var(--edge); }
+.hpc-g4 .hpc-grade b { animation: hpc-glow 1.6s ease-in-out infinite; }
+@keyframes hpc-glow { 50% { opacity: 0.65; } }
+.hpc-bar { position: relative; height: 46px; margin: 0 14px; }
+.hpc-bar::before { content: ""; position: absolute; left: 0; right: 0; top: 10px; height: 6px; background: linear-gradient(90deg, var(--red), #ff9d6b, #d7d2f5, #7fe3b2, var(--gold)); border: 1px solid var(--edge); }
+.hpc-tick { position: absolute; top: 0; transform: translateX(-50%); display: grid; justify-items: center; font-style: normal; }
+.hpc-tick i { width: 2px; height: 22px; background: var(--edge); }
+.hpc-tick em { font-style: normal; font-size: 10px; color: var(--muted); white-space: nowrap; }
+.hpc-tick small { font-size: 9px; color: var(--muted); }
+.hpc-tick-on em { color: var(--g); }
+.hpc-me { position: absolute; top: 4px; width: 12px; height: 18px; margin-left: -6px; background: var(--g); border: 2px solid var(--edge); animation: hpc-ping 1.4s ease-in-out infinite; }
+@keyframes hpc-ping { 50% { transform: translateY(-3px); } }
+.hpc-empty { margin: 6px 0; text-align: center; color: var(--muted); font-size: 13px; }
+@media (prefers-reduced-motion: reduce) { .hpc-me, .hpc-g4 .hpc-grade b { animation: none; } }

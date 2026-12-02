@@ -128,6 +128,7 @@ export const ITEMS: LaunchItem[] = [
   // 도감 계산기 (개발중, 제작자 요청 2026-11-10: 게임 도감 항목을 웹에서 정리, 제작자 도감 영상에서 옮긴 자료). 개발 중 묶음 (미리 보는 사람만, pages/Dex.tsx)
   // 데미지 계산기 (개발중, 제작자 요청 2026-11-11 '데미지 계산기' + 카페 글 331187 기본 데미지 산출공식): 내 무기·강화와 상대 방어도로 방어도/5 를 뺀 기본 데미지 (pages/Damage.tsx)
   { key: "damage", title: "데미지 계산기", short: "데미지", to: "#/damage", icon: "🎯", soon: true, badge: "개발중", match: ["damage"] },
+  { key: "hpcalc", title: "피축캘 계산기", short: "피축캘", to: "#/hpcalc", icon: "❤️", soon: true, badge: "개발중", match: ["hpcalc"] },
   { key: "dex", title: "도감 계산기", short: "도감", to: "#/dex", icon: "📖", match: ["dex"] },
   // 헬스 루틴 (개발중, 길드원 완뻔치 님 개발 요청 #8, 제작자 2026-11-09 '플릭 같은 헬스 어플'): 실제 헬스장 운동 기록 (pages/Fit.tsx). 게임과 상관없다
   { key: "fit", title: "헬스 루틴", short: "헬스", to: "#/fit", icon: "🏋️", developer: !FIT_OPEN, soon: !FIT_OPEN, badge: "개발중", match: ["fit"] },
@@ -225,7 +226,7 @@ function build(dock: string[], slots: string[], search: boolean): Layout {
  *  안 보이는 칸은 normalize 가 빼고 위부터 채운다. 개발 중 칸은 뒤에 두어 '개발 중' 묶음 순서) */
 export const DEFAULT_LAYOUT: Layout = {
   dock: ["home", "board", "info", "search", "chat"],
-  grid: ["ranking", "hall", "shop", "gcoin", "market", "trend", "dex", "match", "rent", "sim", "enhance", "requests", "todo", "suggest", "devreq", "admin", "gaps", "log", "damage", "fit", "app"],
+  grid: ["ranking", "hall", "shop", "gcoin", "market", "trend", "dex", "match", "rent", "sim", "enhance", "requests", "todo", "suggest", "devreq", "admin", "gaps", "log", "damage", "hpcalc", "fit", "app"],
 };
 
 /**

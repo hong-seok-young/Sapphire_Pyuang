@@ -24,6 +24,7 @@ const SYNC: [string, Mode][] = [
   ["sapphire.rent.notice.", "lww"],
   ["sapphire.enh.dragHint2", "lww"],
   ["sapphire.gd.cols.", "lww"],
+  ["sapphire.hpcalc.", "lww"],
   ["sapphire-store-off", "lww"],
   ["sapphire-won-gold", "lww"],
 ];

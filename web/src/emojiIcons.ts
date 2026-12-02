@@ -36,6 +36,7 @@ const EMOJI: Record<string, string> = {
   "🚩": "triangular-flag",
   "📜": "scroll",
   "🎲": "game-die",
+  "❤️": "red-heart",
 };
 
 /** 그림을 다시 만들면 올린다 (/icons 는 하루 캐시) */
