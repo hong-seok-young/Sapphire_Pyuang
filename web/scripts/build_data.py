@@ -1260,6 +1260,48 @@ def main():
     # 아이템 지식: 카페 글·길드 자료·해외 팬 사이트 번역·상자·공식 확률에서 아이템마다 모은 것 -> data/lore/NN.json (아이템 화면, 제작자 2026-11-15)
     import build_lore
     build_lore.main()
+    build_chatfacts()
+
+
+def build_chatfacts():
+    """챗봇이 질문 낱말로 고르는 길드 톡방 사실과 줄임말 -> data/chatfacts.json (챗봇 개선 2026-12-06, 제작자 '챗봇개선함 보고 개선할수잇는거 싹 하자'):
+    자료 제공/초보자톡방_정리.json(사실 392줄, 주제·찾는 말)과 같은 이름 md 의 '줄임말·은어' 표('모름' 줄은 뺀다, '짐작'은 그렇게 적는다).
+    전에는 자료 저장소 조각 찾기(server/library.ts)로만 닿아서 교불·툴레·영약작 같은 말과 레벨차 경험치 이야기를 자주 놓쳤다"""
+    src_json = SRC / "제공" / "초보자톡방_정리.json"
+    src_md = SRC / "제공" / "초보자톡방_정리.md"
+    out = OUT / "data" / "chatfacts.json"
+    if not src_json.exists():
+        print("챗봇 톡방 사실 없음 (자료 제공/초보자톡방_정리.json)")
+        return
+    facts = []
+    for x in json.loads(src_json.read_text(encoding="utf-8")):
+        f = {"t": x.get("topic") or "", "f": x.get("fact") or "", "k": x.get("keywords") or [], "d": x.get("date") or ""}
+        if x.get("flag"):
+            f["g"] = x["flag"]
+        facts.append(f)
+    slang: dict[str, str] = {}
+    if src_md.exists():
+        md = src_md.read_text(encoding="utf-8")
+        sec = md.split("## 줄임말·은어", 1)[1].split("\n## ", 1)[0] if "## 줄임말·은어" in md else ""
+        for line in sec.splitlines():
+            cells = [c.strip() for c in line.strip().strip("|").split("|")]
+            if len(cells) < 2 or cells[0] in ("말", "") or set(cells[0]) <= set("-: "):
+                continue
+            word, mean = cells[0], cells[1]
+            note = cells[3] if len(cells) > 3 else ""
+            if note == "모름" or mean.startswith("뜻 모름"):
+                continue
+            tail = " (짐작, 확인 전)" if note == "짐작" else ""
+            word = re.sub(r"\s*\(.*?\)", "", word)
+            keys = [k.strip() for k in re.split(r"\s*[/·]\s*", word) if k.strip()]
+            means = [m.strip() for m in re.split(r"\s+/\s+", cells[1])]
+            for i, k in enumerate(keys):
+                if len(k) < 2 or re.fullmatch(r"[\d+.]+", k):
+                    continue
+                v = means[i] if len(means) == len(keys) else mean
+                slang.setdefault(k, v + tail)
+    out.write_text(json.dumps({"facts": facts, "slang": slang}, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    print("챗봇 톡방 사실", {"facts": len(facts), "slang": len(slang), "kb": out.stat().st_size // 1024})
 
 
 def write_place_parts(posts: dict, places: dict) -> None:

@@ -25,6 +25,7 @@ import type { AskEvents, ChatFile, ChatImage, ChatResult, ChatSource, ChatStep, 
 import { loadPosts, useAsync } from "../data";
 import { loadOdds } from "../odds";
 import { appDataContext } from "../chatMarket";
+import { knowContext } from "../chatKnow";
 import { inFloat } from "../platform";
 import { go } from "../router";
 import { FixButton, Loading, TopBar } from "../ui";
@@ -342,11 +343,17 @@ export function ChatPage({ wiki, arg, query, me }: { wiki: Wiki; arg: string; qu
       // 공식 확률 표, 글 본문 (못 받으면 없이)
       const odds = await loadOdds().catch(() => undefined);
       const allPosts = posts ?? (await loadPosts().catch(() => undefined));
-      const wikiCtx = wikiContext(wiki, allPosts, question, asker, !!(lastUser?.images?.length || lastUser?.photos), odds, seen ?? undefined);
+      // 짧은 이어 묻기('시나르', '지5짜리는 ?', '빨간색은 몇퍼야')는 앞 질문과 같이 보고 자료를 고른다 (챗봇 개선 2026-12-06: 앞 질문의 사냥터·물건을 놓쳤다)
+      const prevQ = [...base.slice(0, -1)].reverse().find((t) => t.role === "user")?.text ?? "";
+      const pickQ = prevQ && question.replace(/\s+/g, "").length <= 14 ? `${prevQ}\n${question}` : question;
+      const wikiCtx = wikiContext(wiki, allPosts, pickQ, asker, !!(lastUser?.images?.length || lastUser?.photos), odds, seen ?? undefined);
+      const askQ = [pickQ, ...(seen?.names ?? [])].join(" ");
       // 무기 강화 수치표, 거래 톡방 시세, 줄임말 (src/chatMarket.ts, 챗봇 개선 2026-11-09)
-      const extra = await appDataContext([question, ...(seen?.names ?? [])].join(" ")).catch(() => ({ text: "", found: [] as string[] }));
-      found.push(...extra.found, ...wikiCtx.found);
-      return { context: [extra.text, wikiCtx.text].filter(Boolean).join("\n\n"), found: found.join(" · ") };
+      const extra = await appDataContext(askQ).catch(() => ({ text: "", found: [] as string[] }));
+      // 아이템 지식(쓰는 곳·만드는 법·카페 글·해외 위키), 톡방 이야기·줄임말, 풀도감·스탬프 값 (src/chatKnow.ts, 챗봇 개선 2026-12-06)
+      const know = await knowContext(askQ, Object.keys(wiki.items)).catch(() => ({ text: "", found: [] as string[] }));
+      found.push(...extra.found, ...know.found, ...wikiCtx.found);
+      return { context: [extra.text, know.text, wikiCtx.text].filter(Boolean).join("\n\n"), found: found.join(" · ") };
     })().catch(() => ({ context: "", found: "" }));
     setBusy(true);
     if (!live()) return;

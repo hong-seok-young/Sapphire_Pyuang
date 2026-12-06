@@ -262,3 +262,39 @@ function runSql(lines) {
     console.log(`챗봇 개선 완료(마녀 버프) ${n}건`);
   }
 }
+
+// 챗봇 개선 완료 2026-12-06 (제작자 '챗봇개선함 보고 개선할수잇는거 싹 하자'): 열린 127건 중 고친 원인으로 이제 자료가 실제로 붙는 20건 (로컬에서 질문마다 자료 고르기를 다시 돌려 확인).
+// ① 위키 자료가 아예 안 가던 것: 화면이 keepalive 한도(64KB)를 글자 수로 재서 한글 2만 자 넘는 자료(레벨·사냥터·장비 질문)가 브라우저에 막혔다 (src/chat.ts askChat).
+// ② 아이템 지식(쓰는 곳·만드는 법·게임 정보·카페 글·해외 위키)과 도감 재료, ③ 톡방 이야기·줄임말(자료 제공/초보자톡방_정리), ④ 풀도감 능력치·스탬프 값·등급 값 (src/chatKnow.ts),
+// ⑤ '보석뽑기' -> 영웅의 보석상자 공식 확률 (src/chat.ts SLANG). 나머지(스탯 1당 수치, 블락·데미지 공식, 숨은 아머 등 어느 자료에도 없는 것)는 그대로 둔다. setup 'gap_fix_batch_20261206'
+{
+  const KEY = "gap_fix_batch_20261206";
+  const done = queryFirst(`SELECT 1 AS d FROM setup WHERE key = '${KEY}'`)?.d;
+  if (!done) {
+    const now = Date.now();
+    const GROUPS = [
+      [[139, 124, 179, 111, 186], "질문에 맞는 사냥터·장비·공략 자료가 답에 빠지던 문제를 고쳤어요"],
+      [[130, 131, 153, 140, 161, 138, 152, 74], "아이템의 쓰는 곳·만드는 법·얻는 곳·도감 자료를 같이 보고 답해요"],
+      [[76, 176, 96], "톡방에서 모은 줄임말과 경험치 물약·스탯 이야기를 같이 보고 답해요"],
+      [[115, 191, 116], "도감 계산기 자료(풀도감 능력치, 스탬프·마법서 값, 코스튬 등급 값)로 답해요"],
+      [[163], "보석 뽑기를 물으면 공식 확률표(영웅의 보석상자 등)로 답해요"],
+    ];
+    let total = 0;
+    const sql = [];
+    for (const [ids, NOTE] of GROUPS) {
+      const OPEN = `g.status = 'open' AND g.id IN (${ids.join(",")})`;
+      total += queryFirst(`SELECT COUNT(*) AS n FROM chat_gaps g WHERE ${OPEN}`)?.n ?? 0;
+      sql.push(
+        "INSERT INTO alerts (user_id, kind, text, link, created_at) " +
+          `SELECT g.user_id, 'chat_fixed', '챗봇이 개선됐어요. 물어봤던 “' || substr(replace(replace(g.question, char(10), ' '), char(13), ' '), 1, 40) || '” · ${NOTE}', ` +
+          "CASE WHEN EXISTS (SELECT 1 FROM chat_threads t WHERE t.id = g.thread_id AND t.user_id = g.user_id) THEN '#/chat/' || g.thread_id || '?again=' || g.id ELSE '#/chat' END, " +
+          `${now} FROM chat_gaps g WHERE ${OPEN} AND NOT EXISTS (SELECT 1 FROM users u WHERE u.id = g.user_id AND u.role = 'developer') ` +
+          "AND COALESCE((SELECT p.enabled FROM alert_prefs p WHERE p.user_id = g.user_id AND p.kind = 'chat_fixed'), 1) = 1;",
+        `UPDATE chat_gaps SET status = 'fixed', note = '${NOTE}', fixed_at = ${now} WHERE id IN (SELECT g.id FROM chat_gaps g WHERE ${OPEN});`,
+      );
+    }
+    sql.push(`INSERT OR IGNORE INTO setup (key, done_at) VALUES ('${KEY}', ${now});`);
+    runSql(sql);
+    console.log(`챗봇 개선 완료(2026-12-06 묶음) ${total}건`);
+  }
+}

@@ -124,6 +124,8 @@ function textPos(text: string, flatAt: number): number {
 const SLANG: [RegExp, string][] = [
   [/유물\s*깡|유물\s*까기|유물\s*상자|과거의\s*유물|용사의\s*유물|유물\s*이벤트|글러트|전리품/, "과거의 기억 마법의유물 영웅의유물 전설의유물 용사의 보물"],
   [/상자\s*깡/, "상자"],
+  // '보석뽑기' = 영웅의 보석상자 등 보석상자 (챗봇 개선 2026-12-06: 공식 확률 표 이름과 안 맞아 표가 안 붙었다)
+  [/보석\s*(뽑기|깡|까기|상자)/, "보석상자 영웅의보석상자"],
   // 스킬북 은어 ('덥마북' = 더블샷 마지막 단계 스킬북. 시세 동향 build_trend.py SKILL_BOOK 과 같은 줄임말)
   [/덥마/, "더블샷4 더블샷"],
   [/와마/, "와일드스윙4 와일드스윙"],
@@ -134,6 +136,14 @@ const SLANG: [RegExp, string][] = [
   [/치격/, "치명적일격2 치명적일격"],
   [/포아/, "포레스트아이"],
   [/마북/, "스킬북"],
+  // 이벤트·콘텐츠 은어 -> 공식 글에 쓰는 말 (챗봇 개선 2026-12-06: '헌터소환서 이벤트 언제까지', '환상무기', '이노티아워 몇 시', '루돌프', '포즈', '퉁카 시간 충전')
+  [/헌터\s*(소환서|소환|증표|증서|카드)|소환서/, "헌터의 품격 헌터증표 네임드헌터증표 보스헌터증표 헌터"],
+  [/환상\s*(무기|의\s*정수|정수|검|활|지팡이|너클|주문서)/, "환상의 무기 환상의 정수 환상의검 환상의활"],
+  [/이노\s*워|이노티아\s*워/, "이노티아 워 이노티아워"],
+  [/또봉/, "또봉이통닭 또봉이"],
+  [/루돌프|쿠돌프|크리스마스|성탄/, "크리스마스 성탄 루돌프 쿠돌프"],
+  [/포즈|이모션/, "포즈 스타일룸"],
+  [/퉁카|헌그\s*시간|헌팅\s*그라운드\s*시간/, "퉁카 헌팅그라운드 이용 시간"],
 ];
 const slangOf = (q: string) => SLANG.filter(([re]) => re.test(q)).map(([, w]) => w).join(" ");
 
@@ -768,14 +778,17 @@ export async function askChat(
       } else if (res.ok) {
         const thread = Number(res.headers.get("x-chat-thread"));
         // 자료 보내기가 망 오류로 실패하면 조금 뒤 두 번 더 (일꾼은 자료를 2분까지 기다린다. 자료 고르기가 실패하면 빈 자료가 바로 가서 기다리지 않는다)
-        const send = (c: { context: string; found: string }, tries: number): Promise<unknown> =>
-          fetch("/api/chat/context", {
-            method: "POST",
-            credentials: "same-origin",
-            headers: { "content-type": "application/json" },
-            body: JSON.stringify({ thread, context: c.context, found: c.found }),
-            keepalive: c.context.length < 60_000, // 앱을 닫는 중이어도 가게 (64KB 한도)
-          }).catch(() => (tries > 0 ? new Promise((r) => setTimeout(r, 2500)).then(() => send(c, tries - 1)) : undefined));
+        // keepalive(앱을 닫는 중이어도 가게)는 브라우저 한도 64KB 가 '바이트'라서 바이트로 잰다 (챗봇 개선 2026-12-06: 글자 수로 재서 한글 2만 자 넘는 자료(레벨·사냥터 질문)가
+        // keepalive 로 가다 브라우저에 막혀 아예 안 갔다 -> 위키 자료 없이 답했다). keepalive 가 막히면 바로 keepalive 없이 다시 보낸다
+        const send = (c: { context: string; found: string }, tries: number): Promise<unknown> => {
+          const body = JSON.stringify({ thread, context: c.context, found: c.found });
+          const go = (keepalive: boolean) =>
+            fetch("/api/chat/context", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body, keepalive });
+          const small = new Blob([body]).size < 60_000;
+          return (small ? go(true).catch(() => go(false)) : go(false)).catch(() =>
+            tries > 0 ? new Promise((r) => setTimeout(r, 2500)).then(() => send(c, tries - 1)) : undefined,
+          );
+        };
         void req.later.then((c) => send(c, 2));
       }
     } else res = await post({ ...base, context: req.context, found: req.found ?? "" });
