@@ -46,4 +46,6 @@ jobs:
           q dex_price_set "SELECT * FROM dex_price_set"
           # 홈 배치를 저장해 둔 사람 (제작자 2026-11-18 '자기 배치를 해 둔 사람 아이디 알려줘': 배치 편집·기본 배치를 누를 때만 저장된다)
           q layouts "SELECT user_id, datetime(updated_at/1000,'unixepoch','+9 hours') AS updated_kst, data FROM layouts ORDER BY updated_at"
+          # 공식 소식 제목 (챗봇 개선 2026-12-06: 헌터의 품격·환상의 무기·이노티아 워·또봉이·크리스마스·포즈 글이 있는지)
+          q official_titles "SELECT id, kind, type, title, start_date, end_date FROM official_news WHERE title LIKE '%헌터%' OR title LIKE '%환상%' OR title LIKE '%이노티아%' OR title LIKE '%또봉%' OR title LIKE '%크리스마스%' OR title LIKE '%성탄%' OR title LIKE '%포즈%' OR title LIKE '%스타일%' OR title LIKE '%퉁카%' OR title LIKE '%헌팅%' ORDER BY id DESC LIMIT 60"
           q donate_names "SELECT item, COUNT(*) AS n FROM donate_items WHERE status IN ('request', 'done', 'hall', 'honor') GROUP BY item ORDER BY item"
