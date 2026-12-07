@@ -1127,7 +1127,7 @@ function OnlineBar({ owner, partners, meAs, onChange }: { owner?: string; partne
   const busyOther = partners.find((p) => p.on && p.who !== meAs);
   return (
     <div className="dy-online">
-      <div className="dy-online-head">{owner ? `지금 ${owner} 접속` : "지금 접속"} · 켜고 끄면 나머지에게 알림</div>
+      <div className="dy-online-head">{owner ? `${owner} 캐릭터에 지금 누가 들어가 있는지` : "지금 누가 들어가 있는지"} · 켜고 끄면 나머지에게 알림</div>
       {partners.map((p) => {
         const mine = p.who === meAs;
         return (
