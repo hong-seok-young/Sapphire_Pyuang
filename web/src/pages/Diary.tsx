@@ -348,6 +348,12 @@ function RunTable({
 }) {
   const [openId, setOpenId] = useState<number | null>(null);
   const otherSpans = useMemo(() => others.map((o) => ({ who: o.author, from: posOf(o.lv_from, o.exp_from), to: posOf(o.lv_to, o.exp_to) })), [others]);
+  // 경험치 구간이 다른 기록과 겹치면 빨간 '구간 겹침' (제작자 2026-12-07: 늦게 올린 기록과 앞 기록 끝 사진이 섞일 때 바로 알게)
+  const overlapsOf = (r: Run) => {
+    const a = posOf(r.lv_from, r.exp_from);
+    const b = posOf(r.lv_to, r.exp_to);
+    return [...others, ...list].filter((o) => o.id !== r.id && Math.min(b, posOf(o.lv_to, o.exp_to)) - Math.max(a, posOf(o.lv_from, o.exp_from)) > 0.0005);
+  };
   // 시간 흐름대로 위에서 아래로 (날짜, 같은 날은 시작 경험치 순). 앞 줄 끝보다 이 줄 시작이 높으면 그 사이는 본주가 직접 한 구간
   const runs = useMemo(() => [...list].sort((a, b) => a.day.localeCompare(b.day) || posOf(a.lv_from, a.exp_from) - posOf(b.lv_from, b.exp_from)), [list]);
   return (
@@ -396,6 +402,11 @@ function RunTable({
               <span className="dy-td-won">{v === null ? <em className="dy-warn">단가?</em> : won(v)}</span>
             </button>
             {r.memo && <div className="dy-memo">{r.memo}</div>}
+            {overlapsOf(r).map((o) => (
+              <div key={o.id} className="dy-overlap">
+                구간 겹침 · {o.author} {md(o.day)} {o.lv_from} · {o.exp_from.toFixed(3)} → {o.lv_to} · {o.exp_to.toFixed(3)}
+              </div>
+            ))}
             {on && <RunDetail r={r} workers={workers} editable={editable && r.settle_id === null} onChange={onChange} />}
           </div>
           </Fragment>
@@ -681,7 +692,7 @@ function NewRun({
       <button className="dy-pick dy-pick-last" onClick={() => void takeLast()} disabled={busy}>
         <b>앞 기록 끝 사진을 시작으로</b>
         <small>
-          {md(last.day)} · {last.lv_to} · {last.exp_to.toFixed(3)}%{last.t_to ? ` · ${hm(last.t_to)}` : ""}
+          {last.author} · {md(last.day)} · {last.lv_to} · {last.exp_to.toFixed(3)}%{last.t_to ? ` · ${hm(last.t_to)}` : ""}
         </small>
       </button>
     ) : null;
@@ -830,7 +841,7 @@ function NewRun({
             </button>
             {last?.shots.to && !(a?.read === "ok" && a.at === 0) && (
               <button className="pill" onClick={() => void takeLast()} disabled={busy}>
-                시작 = 앞 기록 끝
+                시작 = {last.author} 기록 끝
               </button>
             )}
           </div>
