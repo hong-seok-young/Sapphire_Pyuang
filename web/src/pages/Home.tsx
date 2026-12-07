@@ -36,7 +36,7 @@ import {
   useLauncher,
 } from "../launcher";
 import type { LaunchItem, Layout } from "../launcher";
-import { newsFor, useMaint, useNews } from "../news";
+import { newsFor, useDiaryOn, useMaint, useNews } from "../news";
 import type { Maint } from "../news";
 import { ClickHint, openGuide } from "../tutorial";
 import { showNew } from "../updates";
@@ -288,6 +288,8 @@ function HomeGrid({
   editing: boolean;
   dragKey?: string;
 }) {
+  // 일지 접속 토글로 지금 켠 사람 (보는 사람에게만 온다, 제작자 2026-12-07 '일지 칸 오른쪽에 퓨앙 접속 중')
+  const diaryOn = useDiaryOn();
   const slots = gridSlots(layout).map((k) => (k ? itemOf(k) : undefined));
   const shown = (t: LaunchItem | undefined): t is LaunchItem =>
     !!t && canSee(t, me) && !t.soon;
@@ -312,6 +314,12 @@ function HomeGrid({
                 <TileIcon t={DIARY_TILE} />
               </span>
               <FitLine className="tile-title" text={me.diary ?? DIARY_TILE.title} wrap={false} />
+              {diaryOn.length > 0 && (
+                <span className="tile-corner tile-corner-on">
+                  <span>{diaryOn.join(" · ")}</span>
+                  <span>접속 중</span>
+                </span>
+              )}
             </a>
           );
         const i = diary >= 0 && j > diary ? j - 1 : j;

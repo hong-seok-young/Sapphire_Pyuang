@@ -20,6 +20,7 @@ import { canEnter, isManager } from "../../server/rental";
 import { canManageGcoin, canUseGcoin } from "../../server/gcoin";
 import { canSeeFix } from "../../server/fix";
 import { remindIfDue } from "../../server/gdungeon";
+import { canUseDiary } from "../../server/diary";
 import { announceApp } from "../../server/appNews";
 import { announceBday } from "../../server/birthday";
 import { drainPushQueue } from "../../server/push";
@@ -251,10 +252,15 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env, waitUntil
   waitUntil(announceBday(env, now).catch((e) => console.error("bday notice", e instanceof Error ? e.message : e)));
   // 밀린 폰 알림 40대 (모두에게 가는 알림은 40대씩 나눠 보낸다, server/push.ts)
   waitUntil(drainPushQueue(env, now).catch((e) => console.error("push queue", e instanceof Error ? e.message : e)));
+  // 비공개 일지 접속 토글: 지금 켠 사람 (보는 사람에게만, 홈 일지 칸 오른쪽 위 'N 접속 중')
+  const diaryOn = canUseDiary(env, me)
+    ? (await env.DB.prepare("SELECT who FROM diary_online WHERE is_on = 1 ORDER BY at").all<{ who: string }>().catch(() => ({ results: [] as { who: string }[] }))).results.map((r) => r.who)
+    : undefined;
   return json(
     {
       counts,
       things,
+      ...(diaryOn ? { diaryOn } : {}),
       // 예전 화면
       board: counts["board.notice"] + counts["board.event"] + counts["board.free"] + counts["board.suggest"],
       market: counts["market.items"] + counts["market.gold"],

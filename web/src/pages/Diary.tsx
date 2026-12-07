@@ -8,6 +8,8 @@ import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { api, apiHeaders } from "../auth";
 import type { Me } from "../auth";
 import { Loading, TopBar } from "../ui";
+import { useEntryState } from "../router";
+import { setDiaryOn } from "../news";
 import { ImageViewer } from "./ImageViewer";
 import "./diary.css";
 
@@ -42,6 +44,8 @@ interface Settle {
   id: number;
   at: number;
   by_user: string;
+  /** 누구의 정산인지 (기록하는 사람마다 따로) */
+  who?: string | null;
   runs: number;
   sum: number;
   carry_in: number;
@@ -55,8 +59,10 @@ interface Data {
   owner?: string;
   /** 같이 하는 사람마다 지금 본주 캐릭터에 들어가 있는지 (접속 토글, 기록과 상관없다) */
   partners?: { who: string; on: boolean; at: number | null }[];
-  /** 나는 같이 하는 사람 중 누구인지 (본주로 들어왔으면 null) */
+  /** 나는 보는 사람 중 누구인지 */
   meAs?: string | null;
+  /** 기록하는 사람 (보는 사람에서 본주를 뺀 사람): 기록·정산을 사람마다 나눈다 (제작자 2026-12-07) */
+  workers?: string[];
   runs: Run[];
   rates: Rate[];
   settles: Settle[];
@@ -70,6 +76,23 @@ const md = (day: string) => `${Number(day.slice(5, 7))}/${Number(day.slice(8, 10
 const won = (n: number) => Math.round(n).toLocaleString("ko-KR");
 /** 레벨과 경험치를 한 값으로 (Lv.42 93.8% -> 4293.8) */
 const posOf = (lv: number, exp: number) => lv * 100 + exp;
+const posText = (p: number) => {
+  const lv = Math.floor(p / 100 + 1e-9);
+  return `${lv} · ${(p - lv * 100).toFixed(3)}`;
+};
+/** 기록 둘 사이 빈 구간을 다른 사람 기록과 본주 구간으로 나눈다 (서버 server/diary.ts fillGap 과 같은 셈). who 가 null 이면 본주 */
+function fillGap(from: number, to: number, others: { who: string; from: number; to: number }[]) {
+  const out: { who: string | null; from: number; to: number }[] = [];
+  let at = from;
+  for (const o of [...others].sort((a, b) => a.from - b.from)) {
+    if (o.to <= at + 0.0005 || o.from >= to - 0.0005) continue;
+    if (o.from > at + 0.0005) out.push({ who: null, from: at, to: o.from });
+    out.push({ who: o.who, from: Math.max(o.from, at), to: Math.min(o.to, to) });
+    at = Math.max(at, o.to);
+  }
+  if (to > at + 0.0005) out.push({ who: null, from: at, to });
+  return out;
+}
 const pct = (n: number) => (n > 0 ? "+" : "") + n.toFixed(3) + "%";
 const hm = (t: string) => t.split(":").slice(0, 2).join(":");
 const shotUrl = (id: number) => `/api/diary/shots/${id}`;
@@ -160,11 +183,13 @@ export function DiaryPage({ me }: { me: Me }) {
   const [data, setData] = useState<Data | null>(null);
   const [error, setError] = useState("");
   const [adding, setAdding] = useState(false);
+  const [pick, setPick] = useEntryState<string>("diary.who", "");
   const load = () =>
     api<Data>("/api/diary")
       .then((d) => {
         setData(d);
         setError("");
+        if (d.partners) setDiaryOn(d.partners.filter((p) => p.on).map((p) => p.who));
       })
       .catch((e: Error) => setError(e.message));
   useEffect(() => {
@@ -192,7 +217,15 @@ export function DiaryPage({ me }: { me: Me }) {
       </>
     );
 
-  const open = data.runs.filter((r) => r.settle_id === null);
+  const workers = data.workers?.length ? data.workers : [...new Set(data.runs.map((r) => r.author))];
+  // 보는 사람(기록하는 사람): 고른 칸 > 나 > 첫 사람
+  const who = workers.includes(pick) ? pick : data.meAs && workers.includes(data.meAs) ? data.meAs : (workers[0] ?? "");
+  const mineRuns = data.runs.filter((r) => r.author === who);
+  const open = mineRuns.filter((r) => r.settle_id === null);
+  const others = data.runs.filter((r) => r.author !== who);
+  const settlesOf = data.settles.filter((s) => (s.who ?? workers[0]) === who);
+  const openWon = (w: string) =>
+    data.runs.filter((r) => r.author === w && r.settle_id === null).reduce((t, r) => t + (valueOf(r, data.rates) ?? 0), 0);
   return (
     <>
       <TopBar title={title} />
@@ -200,8 +233,21 @@ export function DiaryPage({ me }: { me: Me }) {
         {data.partners && data.partners.length > 0 && (
           <OnlineBar owner={data.owner} partners={data.partners} meAs={data.meAs ?? null} onChange={(partners) => setData({ ...data, partners })} />
         )}
+        {workers.length > 1 && (
+          <div className="pill-row dy-who" role="tablist">
+            {workers.map((w) => (
+              <button key={w} role="tab" aria-selected={w === who} className={"pill" + (w === who ? " pill-on" : "")} onClick={() => setPick(w)}>
+                <b>{w}</b>
+                <small>{won(openWon(w))}원</small>
+              </button>
+            ))}
+          </div>
+        )}
         {adding ? (
           <NewRun
+            who={who}
+            workers={workers}
+            onWho={setPick}
             rates={data.rates}
             last={lastRun(data.runs)}
             onCancel={() => setAdding(false)}
@@ -212,20 +258,20 @@ export function DiaryPage({ me }: { me: Me }) {
           />
         ) : (
           <button className="dy-new" onClick={() => setAdding(true)}>
-            <b>+ 기록 올리기</b>
+            <b>+ {workers.length > 1 ? `${who} ` : ""}기록 올리기</b>
             <small>시작 · 끝 스샷 두 장</small>
           </button>
         )}
-        <OpenRuns runs={open} rates={data.rates} owner={data.owner} onChange={() => void load()} />
+        <OpenRuns who={who} workers={workers} runs={open} others={others} rates={data.rates} owner={data.owner} onChange={() => void load()} />
         <Rates rates={data.rates} onChange={() => void load()} />
-        <Settles settles={data.settles} runs={data.runs} rates={data.rates} owner={data.owner} onChange={() => void load()} />
+        <Settles who={who} settles={settlesOf} runs={mineRuns} others={others} rates={data.rates} owner={data.owner} onChange={() => void load()} />
       </div>
     </>
   );
 }
 
 /** 정산 안 한 기록 표와 합계, 정산 단추 */
-function OpenRuns({ runs, rates, owner, onChange }: { runs: Run[]; rates: Rate[]; owner?: string; onChange: () => void }) {
+function OpenRuns({ who, workers, runs, others, rates, owner, onChange }: { who: string; workers: string[]; runs: Run[]; others: Run[]; rates: Rate[]; owner?: string; onChange: () => void }) {
   const [sure, setSure] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
@@ -244,7 +290,7 @@ function OpenRuns({ runs, rates, owner, onChange }: { runs: Run[]; rates: Rate[]
     }
     setBusy(true);
     setErr("");
-    api("/api/diary/settle", "POST")
+    api("/api/diary/settle", "POST", { who })
       .then(() => {
         setSure(false);
         onChange();
@@ -255,10 +301,10 @@ function OpenRuns({ runs, rates, owner, onChange }: { runs: Run[]; rates: Rate[]
   return (
     <section className="dy-box">
       <header className="dy-box-head">
-        <b>정산 전</b>
+        <b>{workers.length > 1 ? `${who} 정산 전` : "정산 전"}</b>
         <small>{runs.length}개</small>
       </header>
-      {runs.length ? <RunTable runs={runs} rates={rates} owner={owner} editable onChange={onChange} /> : <p className="dy-empty">정산 전 기록이 없어요</p>}
+      {runs.length ? <RunTable runs={runs} others={others} workers={workers} rates={rates} owner={owner} editable onChange={onChange} /> : <p className="dy-empty">정산 전 기록이 없어요</p>}
       <div className="dy-total">
         <span>
           합계 <b>{pct(gain)}</b>
@@ -282,8 +328,26 @@ function OpenRuns({ runs, rates, owner, onChange }: { runs: Run[]; rates: Rate[]
 }
 
 /** 기록 표: 날짜 · 시작 · 끝 · 증감 · 금액, 줄을 누르면 사진 */
-function RunTable({ runs: list, rates, owner, editable = false, onChange }: { runs: Run[]; rates: Rate[]; owner?: string; editable?: boolean; onChange: () => void }) {
+function RunTable({
+  runs: list,
+  others = [],
+  workers = [],
+  rates,
+  owner,
+  editable = false,
+  onChange,
+}: {
+  runs: Run[];
+  /** 다른 사람 기록 (사이 빈 구간이 그 사람 것이면 본주가 아니라 그 사람으로) */
+  others?: Run[];
+  workers?: string[];
+  rates: Rate[];
+  owner?: string;
+  editable?: boolean;
+  onChange: () => void;
+}) {
   const [openId, setOpenId] = useState<number | null>(null);
+  const otherSpans = useMemo(() => others.map((o) => ({ who: o.author, from: posOf(o.lv_from, o.exp_from), to: posOf(o.lv_to, o.exp_to) })), [others]);
   // 시간 흐름대로 위에서 아래로 (날짜, 같은 날은 시작 경험치 순). 앞 줄 끝보다 이 줄 시작이 높으면 그 사이는 본주가 직접 한 구간
   const runs = useMemo(() => [...list].sort((a, b) => a.day.localeCompare(b.day) || posOf(a.lv_from, a.exp_from) - posOf(b.lv_from, b.exp_from)), [list]);
   return (
@@ -302,16 +366,18 @@ function RunTable({ runs: list, rates, owner, editable = false, onChange }: { ru
         const gap = prev ? posOf(r.lv_from, r.exp_from) - posOf(prev.lv_to, prev.exp_to) : 0;
         return (
           <Fragment key={r.id}>
-          {gap > 0.0005 && prev && (
-            <div className="dy-gap" role="row">
-              <span>{owner ? `${owner}님이 직접` : "본주가 직접"}</span>
-              <span>
-                {prev.lv_to} · {prev.exp_to.toFixed(3)} → {r.lv_from} · {r.exp_from.toFixed(3)}
-              </span>
-              <span>+{gap.toFixed(3)}</span>
-              <span>-</span>
-            </div>
-          )}
+          {gap > 0.0005 &&
+            prev &&
+            fillGap(posOf(prev.lv_to, prev.exp_to), posOf(r.lv_from, r.exp_from), otherSpans).map((g, k) => (
+              <div key={k} className={"dy-gap" + (g.who ? " dy-gap-other" : "")} role="row">
+                <span>{g.who ? `${g.who}님` : owner ? `${owner}님이 직접` : "본주가 직접"}</span>
+                <span>
+                  {posText(g.from)} → {posText(g.to)}
+                </span>
+                <span>+{(g.to - g.from).toFixed(3)}</span>
+                <span>-</span>
+              </div>
+            ))}
           <div className={"dy-run" + (on ? " dy-run-on" : "")}>
             <button className="dy-tr" role="row" onClick={() => setOpenId(on ? null : r.id)} aria-expanded={on}>
               <span className="dy-td-day">
@@ -330,7 +396,7 @@ function RunTable({ runs: list, rates, owner, editable = false, onChange }: { ru
               <span className="dy-td-won">{v === null ? <em className="dy-warn">단가?</em> : won(v)}</span>
             </button>
             {r.memo && <div className="dy-memo">{r.memo}</div>}
-            {on && <RunDetail r={r} editable={editable && r.settle_id === null} onChange={onChange} />}
+            {on && <RunDetail r={r} workers={workers} editable={editable && r.settle_id === null} onChange={onChange} />}
           </div>
           </Fragment>
         );
@@ -340,7 +406,7 @@ function RunTable({ runs: list, rates, owner, editable = false, onChange }: { ru
 }
 
 /** 줄을 펼치면: 시작 · 끝 사진 (누르면 크게), 고치기 · 지우기 */
-function RunDetail({ r, editable, onChange }: { r: Run; editable: boolean; onChange: () => void }) {
+function RunDetail({ r, workers, editable, onChange }: { r: Run; workers: string[]; editable: boolean; onChange: () => void }) {
   const [view, setView] = useState<number | null>(null);
   const [edit, setEdit] = useState(false);
   const [sure, setSure] = useState(false);
@@ -376,6 +442,7 @@ function RunDetail({ r, editable, onChange }: { r: Run; editable: boolean; onCha
       {edit ? (
         <EditRun
           r={r}
+          workers={workers}
           onCancel={() => setEdit(false)}
           onSaved={() => {
             setEdit(false);
@@ -455,7 +522,8 @@ function Preview({ span, rates }: { span: Span | null; rates: Rate[] }) {
   );
 }
 
-function EditRun({ r, onCancel, onSaved }: { r: Run; onCancel: () => void; onSaved: () => void }) {
+function EditRun({ r, workers, onCancel, onSaved }: { r: Run; workers: string[]; onCancel: () => void; onSaved: () => void }) {
+  const [who, setWho] = useState(r.author);
   const [a, setA] = useState(sideOf(r.lv_from, r.exp_from, r.t_from));
   const [b, setB] = useState(sideOf(r.lv_to, r.exp_to, r.t_to));
   const [hg, setHg] = useState<number | null>(hgMinutes(r));
@@ -479,12 +547,13 @@ function EditRun({ r, onCancel, onSaved }: { r: Run; onCancel: () => void; onSav
         : wasHg
           ? { memo: null }
           : { rate: r.rate };
-    api(`/api/diary/runs/${r.id}`, "PUT", { day: r.day, ...s, t_from: a.time, t_to: b.time, ...extra })
+    api(`/api/diary/runs/${r.id}`, "PUT", { day: r.day, ...s, t_from: a.time, t_to: b.time, ...extra, ...(who !== r.author ? { who } : {}) })
       .then(onSaved)
       .catch((e: Error) => setErr(e.message));
   };
   return (
     <div className="dy-edit">
+      <WhoPick workers={workers} who={who} set={setWho} />
       <div className="dy-side-row">
         <b>시작</b>
         <SideFields v={a} set={setA} />
@@ -544,7 +613,23 @@ const toB64 = (blob: Blob) =>
   });
 
 /** 새 기록: 스샷 두 장 고르기 -> AI 가 레벨·경험치·시각을 읽어 채움 -> 보고 고쳐 올리기 */
-function NewRun({ rates, last, onCancel, onSaved }: { rates: Rate[]; last?: Run; onCancel: () => void; onSaved: () => void }) {
+function NewRun({
+  who,
+  workers,
+  onWho,
+  rates,
+  last,
+  onCancel,
+  onSaved,
+}: {
+  who: string;
+  workers: string[];
+  onWho: (w: string) => void;
+  rates: Rate[];
+  last?: Run;
+  onCancel: () => void;
+  onSaved: () => void;
+}) {
   const [shots, setShots] = useState<(Shot | null)[]>([null, null]);
   const [hg, setHg] = useState<number | null>(null);
   const [err, setErr] = useState("");
@@ -660,7 +745,7 @@ function NewRun({ rates, last, onCancel, onSaved }: { rates: Rate[]; last?: Run;
     const day = kstDay(b.at > now - 30 * 86_400_000 && b.at <= now + 60_000 ? b.at : now);
     let id = 0;
     try {
-      ({ id } = await api<{ id: number }>("/api/diary/runs", "POST", { day, ...span, t_from: a.v.time, t_to: b.v.time, ...(hg !== null && hg > 0 ? { memo: hgMemo(hg) } : {}) }));
+      ({ id } = await api<{ id: number }>("/api/diary/runs", "POST", { who, day, ...span, t_from: a.v.time, t_to: b.v.time, ...(hg !== null && hg > 0 ? { memo: hgMemo(hg) } : {}) }));
       for (const [side, p] of [
         ["from", a],
         ["to", b],
@@ -685,6 +770,7 @@ function NewRun({ rates, last, onCancel, onSaved }: { rates: Rate[]; last?: Run;
   const setSide = (i: number, v: Side) => setShots((ps) => ps.map((p, k) => (k === i && p ? { ...p, v } : p)));
   return (
     <section className="dy-form">
+      <WhoPick workers={workers} who={who} set={onWho} />
       <input
         ref={both}
         type="file"
@@ -864,7 +950,23 @@ function RateRow({ r, onChange }: { r: Rate; onChange: () => void }) {
 }
 
 /** 지난 정산: 누르면 그때 기록. 가장 최근 정산은 취소할 수 있다 */
-function Settles({ settles, runs, rates, owner, onChange }: { settles: Settle[]; runs: Run[]; rates: Rate[]; owner?: string; onChange: () => void }) {
+function Settles({
+  who,
+  settles,
+  runs,
+  others,
+  rates,
+  owner,
+  onChange,
+}: {
+  who: string;
+  settles: Settle[];
+  runs: Run[];
+  others: Run[];
+  rates: Rate[];
+  owner?: string;
+  onChange: () => void;
+}) {
   const [openId, setOpenId] = useState<number | null>(null);
   const [sure, setSure] = useState(false);
   const bySettle = useMemo(() => {
@@ -879,7 +981,7 @@ function Settles({ settles, runs, rates, owner, onChange }: { settles: Settle[];
       window.setTimeout(() => setSure(false), 3000);
       return;
     }
-    void api("/api/diary/settle", "DELETE").then(() => {
+    void api(`/api/diary/settle?who=${encodeURIComponent(who)}`, "DELETE").then(() => {
       setSure(false);
       onChange();
     });
@@ -906,7 +1008,7 @@ function Settles({ settles, runs, rates, owner, onChange }: { settles: Settle[];
             </button>
             {on && (
               <div className="dy-settled-body">
-                <RunTable runs={bySettle.get(s.id) ?? []} rates={rates} owner={owner} onChange={onChange} />
+                <RunTable runs={bySettle.get(s.id) ?? []} others={others} rates={rates} owner={owner} onChange={onChange} />
                 <div className="dy-carry">
                   <span>
                     기록 합 {won(s.sum)}원{s.carry_in > 0.5 ? ` + 이월 ${won(s.carry_in)}원` : ""}
@@ -969,6 +1071,21 @@ function SendSheet({ s, onMade }: { s: Settle; onMade: () => void }) {
   );
 }
 
+/** 누구 기록인지 (기록하는 사람이 둘 넘을 때만) */
+function WhoPick({ workers, who, set }: { workers: string[]; who: string; set: (w: string) => void }) {
+  if (workers.length < 2) return null;
+  return (
+    <div className="dy-whopick">
+      <em>누구 기록</em>
+      {workers.map((w) => (
+        <button key={w} className={"pill" + (w === who ? " pill-on" : "")} onClick={() => set(w)}>
+          {w}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 /** 접속 토글 (제작자 2026-12-07): 같이 하는 사람끼리 지금 본주 캐릭터에 누가 들어가 있는지만. 켜고 끄면 상대 폰에 알림. 기록·정산과는 상관없다 */
 function OnlineBar({ owner, partners, meAs, onChange }: { owner?: string; partners: { who: string; on: boolean; at: number | null }[]; meAs: string | null; onChange: (p: { who: string; on: boolean; at: number | null }[]) => void }) {
   const [busy, setBusy] = useState(false);
@@ -976,13 +1093,16 @@ function OnlineBar({ owner, partners, meAs, onChange }: { owner?: string; partne
   const toggle = async (on: boolean) => {
     if (busy || !meAs) return;
     const before = partners;
-    onChange(partners.map((p) => (p.who === meAs ? { ...p, on, at: Date.now() } : p)));
+    const next = partners.map((p) => (p.who === meAs ? { ...p, on, at: Date.now() } : p));
+    onChange(next);
+    setDiaryOn(next.filter((p) => p.on).map((p) => p.who));
     setBusy(true);
     setErr("");
     try {
       await api("/api/diary/online", "POST", { on });
     } catch (e) {
       onChange(before);
+      setDiaryOn(before.filter((p) => p.on).map((p) => p.who));
       setErr((e as Error).message);
     } finally {
       setBusy(false);
@@ -996,7 +1116,7 @@ function OnlineBar({ owner, partners, meAs, onChange }: { owner?: string; partne
   const busyOther = partners.find((p) => p.on && p.who !== meAs);
   return (
     <div className="dy-online">
-      <div className="dy-online-head">{owner ? `지금 ${owner} 접속` : "지금 접속"}</div>
+      <div className="dy-online-head">{owner ? `지금 ${owner} 접속` : "지금 접속"} · 켜고 끄면 나머지에게 알림</div>
       {partners.map((p) => {
         const mine = p.who === meAs;
         return (

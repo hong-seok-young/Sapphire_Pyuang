@@ -54,6 +54,14 @@ if (existsSync(LIST)) {
       run("--file", file);
       continue;
     }
+    // 기록한 사람 정하기 줄: { key, set_author } (그때까지의 기록·정산을 모두 그 사람 것으로: 기록을 사람마다 나눌 때, 2026-12-07)
+    if (r.set_author) {
+      const sql = `UPDATE diary_runs SET author = ${q(r.set_author)};\nUPDATE diary_settles SET who = ${q(r.set_author)} WHERE who IS NULL;\nINSERT OR REPLACE INTO setup (key, done_at) VALUES (${q(key)}, ${Date.now()});`;
+      const file = join(dir, key + ".sql");
+      writeFileSync(file, sql);
+      run("--file", file);
+      continue;
+    }
     // 이월 없앰 줄: { key, carry_reset: true } (그때까지의 정산 이월을 모두 0 으로: 1000원 미만은 절삭)
     if (r.carry_reset) {
       const sql = `UPDATE diary_settles SET carry_out = 0 WHERE carry_out <> 0;\nINSERT OR REPLACE INTO setup (key, done_at) VALUES (${q(key)}, ${Date.now()});`;
@@ -114,7 +122,7 @@ if (existsSync(LIST)) {
       const pay = Number(r.settled.pay ?? Math.floor(won / 1000) * 1000);
       const sat = Date.parse(r.settled.at) || at;
       lines.push(
-        `INSERT INTO diary_settles (at, by_user, runs, sum, carry_in, pay, carry_out) VALUES (${sat}, ${q(r.author)}, 1, ${won}, 0, ${pay}, ${r.settled.carry_out ?? won - pay});`,
+        `INSERT INTO diary_settles (at, by_user, who, runs, sum, carry_in, pay, carry_out) VALUES (${sat}, ${q(r.author)}, ${q(r.author)}, 1, ${won}, 0, ${pay}, ${r.settled.carry_out ?? won - pay});`,
         `UPDATE diary_runs SET settle_id = (SELECT MAX(id) FROM diary_settles WHERE at = ${sat}), won = ${won} WHERE id = ${id};`,
       );
     }

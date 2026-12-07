@@ -1,16 +1,18 @@
-// POST /api/diary/settle -> 정산: 아직 정산 안 한 줄 금액 합, 1000원 아래는 절삭 (이월 없음, 제작자 2026-11-25). 줄은 그 금액으로 굳는다
-// DELETE /api/diary/settle -> 가장 최근 정산 취소 (줄이 다시 정산 전으로)
+// POST /api/diary/settle { who } -> 그 사람의 정산: 아직 정산 안 한 그 사람 줄 금액 합, 1000원 아래는 절삭 (이월 없음, 제작자 2026-11-25). 줄은 그 금액으로 굳는다
+// DELETE /api/diary/settle?who= -> 그 사람의 가장 최근 정산 취소 (줄이 다시 정산 전으로). 기록·정산은 기록하는 사람마다 따로 (제작자 2026-12-07)
 import { NEED_LOGIN, currentUser, json } from "../../../server/auth";
 import type { Env } from "../../../server/auth";
-import { NOPE, UNIT, canUseDiary, readRates, valueOf } from "../../../server/diary";
+import { NOPE, UNIT, canUseDiary, readRates, valueOf, workerOf } from "../../../server/diary";
 import type { Run } from "../../../server/diary";
 
 export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   const me = await currentUser(env, request);
   if (!me) return NEED_LOGIN();
   if (!canUseDiary(env, me)) return NOPE();
+  const body = (await request.json().catch(() => ({}))) as { who?: unknown };
+  const who = workerOf(env, me, body.who);
   const [open, rates] = await Promise.all([
-    env.DB.prepare("SELECT id, lv_from, exp_from, lv_to, exp_to, rate, fixed FROM diary_runs WHERE settle_id IS NULL").all<Run>(),
+    env.DB.prepare("SELECT id, lv_from, exp_from, lv_to, exp_to, rate, fixed FROM diary_runs WHERE settle_id IS NULL AND author = ?").bind(who).all<Run>(),
     readRates(env),
   ]);
   if (!open.results.length) return json({ error: "정산할 기록이 없어요" }, 400);
@@ -25,9 +27,9 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   const pay = Math.max(0, Math.floor(sum / UNIT) * UNIT);
   const carry_out = 0;
   const s = await env.DB.prepare(
-    "INSERT INTO diary_settles (at, by_user, runs, sum, carry_in, pay, carry_out) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id",
+    "INSERT INTO diary_settles (at, by_user, who, runs, sum, carry_in, pay, carry_out) VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id",
   )
-    .bind(Date.now(), me.id, vals.length, sum, carry_in, pay, carry_out)
+    .bind(Date.now(), me.via ?? me.id, who, vals.length, sum, carry_in, pay, carry_out)
     .first<{ id: number }>();
   // 한 쿼리로 (줄이 많아도 요청 하나의 D1 횟수 한도에 안 걸리게): { 줄 번호: 금액 }
   const map = JSON.stringify(Object.fromEntries(vals.map((v) => [String(v.id), v.won])));
@@ -43,7 +45,8 @@ export const onRequestDelete: PagesFunction<Env> = async ({ request, env }) => {
   const me = await currentUser(env, request);
   if (!me) return NEED_LOGIN();
   if (!canUseDiary(env, me)) return NOPE();
-  const last = await env.DB.prepare("SELECT id FROM diary_settles ORDER BY id DESC LIMIT 1").first<{ id: number }>();
+  const who = workerOf(env, me, new URL(request.url).searchParams.get("who"));
+  const last = await env.DB.prepare("SELECT id FROM diary_settles WHERE who = ? ORDER BY id DESC LIMIT 1").bind(who).first<{ id: number }>();
   if (!last) return json({ error: "취소할 정산이 없어요" }, 400);
   await env.DB.batch([
     env.DB.prepare("UPDATE diary_runs SET settle_id = NULL, won = NULL WHERE settle_id = ?").bind(last.id),

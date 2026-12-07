@@ -1,18 +1,21 @@
 // PUT /api/diary/runs/:id -> 고침  ·  DELETE -> 지움 (스샷도). 정산한 줄은 못 고친다 (정산 취소 뒤에)
 import { NEED_LOGIN, currentUser, json, readJson } from "../../../../server/auth";
 import type { Env } from "../../../../server/auth";
-import { NOPE, canUseDiary, readRun } from "../../../../server/diary";
+import { NOPE, canUseDiary, diaryWorkers, readRun } from "../../../../server/diary";
 
 export const onRequestPut: PagesFunction<Env> = async ({ request, env, params }) => {
   const me = await currentUser(env, request);
   if (!me) return NEED_LOGIN();
   if (!canUseDiary(env, me)) return NOPE();
-  const r = readRun(await readJson<Record<string, unknown>>(request));
+  const body = await readJson<Record<string, unknown>>(request);
+  const r = readRun(body);
   if (typeof r === "string") return json({ error: r }, 400);
+  // 누구 기록인지 바꾸기 (기록하는 사람만)
+  const who = typeof body.who === "string" && diaryWorkers(env).includes(body.who) ? body.who : null;
   const res = await env.DB.prepare(
-    "UPDATE diary_runs SET day = ?, lv_from = ?, exp_from = ?, t_from = ?, lv_to = ?, exp_to = ?, t_to = ?, rate = ?, fixed = ?, memo = CASE WHEN ? = 1 THEN ? ELSE memo END, updated_at = ? WHERE id = ? AND settle_id IS NULL",
+    "UPDATE diary_runs SET day = ?, lv_from = ?, exp_from = ?, t_from = ?, lv_to = ?, exp_to = ?, t_to = ?, rate = ?, fixed = ?, memo = CASE WHEN ? = 1 THEN ? ELSE memo END, author = COALESCE(?, author), updated_at = ? WHERE id = ? AND settle_id IS NULL",
   )
-    .bind(r.day, r.lv_from, r.exp_from, r.t_from, r.lv_to, r.exp_to, r.t_to, r.rate, r.fixed, r.memo === undefined ? 0 : 1, r.memo ?? null, Date.now(), Number(params.id))
+    .bind(r.day, r.lv_from, r.exp_from, r.t_from, r.lv_to, r.exp_to, r.t_to, r.rate, r.fixed, r.memo === undefined ? 0 : 1, r.memo ?? null, who, Date.now(), Number(params.id))
     .run();
   return res.meta.changes ? json({ ok: true }) : json({ error: "정산한 기록은 고칠 수 없어요" }, 409);
 };

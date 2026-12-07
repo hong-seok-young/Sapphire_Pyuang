@@ -15,13 +15,15 @@ export const canUseDiary = (env: Env, me: User) => {
 /** 칸·화면에 보일 이름 (이름도 공개 저장소에 적지 않는다) */
 export const diaryTitle = (env: Env) => (env.DIARY_TITLE ?? "").trim().slice(0, 20) || "일지";
 
-/** 같이 하는 사람 = 보는 사람에서 본주를 뺀 사람 (접속 토글을 쓴다) */
-export const diaryPartners = (env: Env) =>
-  (env.DIARY_VIEWERS ?? "").split(",").map((s) => s.trim()).filter((s) => s && s !== diaryOwner(env));
+/** 보는 사람 모두 (본주 포함): 접속 토글과 그 알림은 이 사람들끼리 */
+export const diaryPeople = (env: Env) => (env.DIARY_VIEWERS ?? "").split(",").map((s) => s.trim()).filter(Boolean);
 
-/** 이 세션의 사람이 같이 하는 사람 중 누구인지 (같이 쓰는 캐릭터로 들어왔으면 원래 사람의 캐릭터들에서 찾는다), 아니면 null */
-export const partnerOf = (env: Env, me: User) => {
-  const list = diaryPartners(env);
+/** 기록하는 사람 = 보는 사람에서 본주를 뺀 사람 (기록·정산을 사람마다 나눈다) */
+export const diaryWorkers = (env: Env) => diaryPeople(env).filter((s) => s !== diaryOwner(env));
+
+/** 이 세션의 사람이 보는 사람 중 누구인지 (같이 쓰는 캐릭터로 본주에 들어와 있으면 원래 사람), 아니면 null */
+export const personOf = (env: Env, me: User) => {
+  const list = diaryPeople(env);
   // 같이 쓰는 캐릭터(본주)로 바꿔 들어와 있으면 chars 는 본주 것이라 원래 사람(via)으로 본다
   const mine = me.via ? [me.via] : (me.chars ?? [me.id]);
   return mine.find((c) => list.includes(c)) ?? null;
@@ -120,4 +122,26 @@ export function readRun(b: Record<string, unknown>) {
 export async function readRates(env: Env): Promise<Rate[]> {
   const { results } = await env.DB.prepare("SELECT level, per_pct, per_hour, test_pct FROM diary_rates ORDER BY level").all<Rate>();
   return results;
+}
+
+/** 기록·정산할 사람: 보낸 who 가 기록하는 사람이면 그 사람, 아니면 나(기록하는 사람이면), 아니면 첫 사람 */
+export function workerOf(env: Env, me: User, who: unknown): string {
+  const list = diaryWorkers(env);
+  if (typeof who === "string" && list.includes(who)) return who;
+  const mine = personOf(env, me);
+  return mine && list.includes(mine) ? mine : (list[0] ?? me.id);
+}
+
+/** 기록 둘 사이 빈 구간을 다른 사람 기록과 본주 구간으로 나눈다 (위치 = 레벨 x 100 + 경험치). who 가 null 이면 본주 */
+export function fillGap(from: number, to: number, others: { who: string; from: number; to: number }[]) {
+  const out: { who: string | null; from: number; to: number }[] = [];
+  let at = from;
+  for (const o of [...others].sort((a, b) => a.from - b.from)) {
+    if (o.to <= at + 0.0005 || o.from >= to - 0.0005) continue;
+    if (o.from > at + 0.0005) out.push({ who: null, from: at, to: o.from });
+    out.push({ who: o.who, from: Math.max(o.from, at), to: Math.min(o.to, to) });
+    at = Math.max(at, o.to);
+  }
+  if (to > at + 0.0005) out.push({ who: null, from: at, to });
+  return out;
 }

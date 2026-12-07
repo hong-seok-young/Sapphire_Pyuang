@@ -12,15 +12,26 @@ const GH = { audience: "sapphire-diary", repository: "hong-seok-young/sapphire-i
 export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
   if (!(await verifyGithubOidc(request, GH))) return NOPE();
   const [settles, runs, rates] = await Promise.all([
-    env.DB.prepare("SELECT id, at, runs, sum, carry_in, pay, carry_out FROM diary_settles ORDER BY id").all(),
-    env.DB.prepare("SELECT id, day, lv_from, exp_from, t_from, lv_to, exp_to, t_to, rate, fixed, memo, settle_id, won FROM diary_runs ORDER BY id").all<Run & { settle_id: number | null; won: number | null }>(),
+    env.DB.prepare("SELECT id, at, who, runs, sum, carry_in, pay, carry_out FROM diary_settles ORDER BY id").all(),
+    env.DB.prepare("SELECT id, author, day, lv_from, exp_from, t_from, lv_to, exp_to, t_to, rate, fixed, memo, settle_id, won FROM diary_runs ORDER BY id").all<Run & { author: string; settle_id: number | null; won: number | null }>(),
     readRates(env),
   ]);
   const list = runs.results.map((r) => ({ ...r, won: r.settle_id ? r.won : Math.round((valueOf(r, rates) ?? 0) * 1000) / 1000 }));
   const open = list.filter((r) => !r.settle_id);
   const sum = open.reduce((t, r) => t + (r.won ?? 0), 0);
+  // 기록하는 사람마다 정산 전 합 (정산은 사람마다 따로, 제작자 2026-12-07)
+  const byWho: Record<string, { runs: number; sum: number; pay: number }> = {};
+  for (const r of open) {
+    const o = (byWho[r.author] ??= { runs: 0, sum: 0, pay: 0 });
+    o.runs++;
+    o.sum += r.won ?? 0;
+  }
+  for (const o of Object.values(byWho)) {
+    o.sum = Math.round(o.sum);
+    o.pay = Math.floor(o.sum / 1000) * 1000;
+  }
   return new Response(
-    JSON.stringify({ at: Date.now(), settles: settles.results, open: { runs: open.length, sum: Math.round(sum), pay: Math.floor(sum / 1000) * 1000 }, runs: list }, null, 1),
+    JSON.stringify({ at: Date.now(), settles: settles.results, open: { runs: open.length, sum: Math.round(sum), pay: Math.floor(sum / 1000) * 1000, byWho }, runs: list }, null, 1),
     { headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } },
   );
 };
