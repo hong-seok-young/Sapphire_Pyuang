@@ -40,6 +40,8 @@ import {
   giftSeen,
   isSpecial,
   itemPic,
+  itemPicBlank,
+  needsBadge,
   packOf,
   qtyOf,
   saveGcSettings,
@@ -532,7 +534,7 @@ function ShopTab({
                       {st === 0 ? "품절" : `재고 ${st}`}
                     </span>
                   )}
-                  <Pic name={it.name} />
+                  <Pic name={it.name} count={per} />
                   <FitLine
                     className="gc-good-name"
                     text={it.name}
@@ -668,7 +670,7 @@ function MineTab({
         <ul className="gc-hist">
           {show("spent") && history.orders.map((o) => (
             <li key={"o" + o.id} className={"gc-hist-row gc-hist-" + o.status}>
-              <Pic name={o.name} small />
+              <Pic name={o.name} small count={qtyOf(o.unit)} />
               <span className="gc-hist-main">
                 {itemLabel(o)}
                 <small>
@@ -801,7 +803,7 @@ function OrdersTab({
         <ul className="gc-hist">
           {admin.pending.map((o) => (
             <li key={o.id} className="gc-hist-row gc-order">
-              <Pic name={o.name} small />
+              <Pic name={o.name} small count={qtyOf(o.unit)} />
               <span className="gc-hist-main">
                 <span>
                   {/* 기다리는 신청마다 'N' (배지가 줄까지 따라간다, 처리하면 사라진다) */}
@@ -859,7 +861,7 @@ function OrdersTab({
           <ul className="gc-hist">
             {admin.recent.slice(0, shown).map((o) => (
               <li key={o.id} className={"gc-hist-row gc-hist-" + o.status}>
-                <Pic name={o.name} small />
+                <Pic name={o.name} small count={qtyOf(o.unit)} />
                 <span className="gc-hist-main">
                   <span>
                     <Nick name={o.user} /> · {itemLabel(o)}
@@ -1175,13 +1177,36 @@ function CoinsTab({
 
 const digits = (v: string, max: number) => v.replace(/\D/g, "").slice(0, max);
 
-/** 물건 그림: 게임 거래소 칸 그림(개수 표가 한 통), 없으면 그림 글자 */
-function Pic({ name, small }: { name: string; small?: boolean }) {
+/** 물건 그림: 게임 거래소 칸 그림, 없으면 그림 글자.
+ * count 를 주면 칸 오른쪽 아래 개수 표에 그 수를 쓴다 (숫자를 지운 그림 위에, 제작자 2026-12-07 '지급하는 아이템 숫자로') */
+function Pic({ name, small, count }: { name: string; small?: boolean; count?: number }) {
   // 거래소 칸 그림이 없으면 게임 도감 그림 (1군 교환템 코스튬: 꿈의형태 · 펌프퀸 …)
   const book = useBook();
   const bp = bookPic(book, name);
-  const src = itemPic(name) ?? (bp ? `/${bp.src}` : null);
   const cls = "gc-pic" + (small ? " gc-pic-s" : "");
+  const blank = count ? itemPicBlank(name) : null;
+  if (blank && count) {
+    return (
+      <span className={cls + " gc-pic-n"}>
+        <img src={blank.src} alt="" loading="lazy" />
+        <b
+          className={"gc-pic-cnt" + (count >= 100 ? " gc-pic-cnt-3" : "")}
+          style={{ left: `${blank.x}%`, top: `${blank.y}%` }}
+        >
+          {count}
+        </b>
+      </span>
+    );
+  }
+  const src = itemPic(name) ?? (bp ? `/${bp.src}` : null);
+  if (src && count && needsBadge(name)) {
+    return (
+      <span className={cls + " gc-pic-n"}>
+        <img src={src} alt="" loading="lazy" />
+        <b className={"gc-pic-cnt gc-pic-pill" + (count >= 100 ? " gc-pic-cnt-3" : "")}>{count}</b>
+      </span>
+    );
+  }
   return src ? (
     <img className={cls} src={src} alt="" loading="lazy" />
   ) : (
@@ -1194,7 +1219,7 @@ function ItemInfo({ it }: { it: GcItem }) {
   const lines = itemInfo(it.name);
   return (
     <div className="gc-info">
-      <Pic name={it.name} />
+      <Pic name={it.name} count={qtyOf(it.unit)} />
       <div className="gc-info-text">
         {isSpecial(it.name) && <span className="gc-info-sp">SPECIAL · 단 하나뿐인 영웅 코스튬</span>}
         <b className="gc-info-name">{it.name}</b>

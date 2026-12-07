@@ -31,6 +31,9 @@ jobs:
         run: |
           W="$GITHUB_WORKSPACE/web/node_modules/.bin/wrangler"; cd "$RUNNER_TEMP"
           q() { echo "==== $1 ===="; "$W" d1 execute sapphire-accounts --remote --json --command "$2" > out.txt || true; node -e 'const s=require("fs").readFileSync("out.txt","utf8");try{const j=JSON.parse(s.slice(s.search(/[[{]/)));const r=Array.isArray(j)?j[0]?.results:null;if(!r)console.log(s.slice(0,2000));else for(const x of r)console.log(JSON.stringify(x))}catch(e){console.log("parse fail:",s.slice(0,2000))}'; }
+          # 성장코인샵 판과 목표 (제작자 2026-12-07 '성장 반영했는데 왜 %가 안 올라가': 판이 끝나 멈춘 것인지 가리려고)
+          q gc_rounds "SELECT id, id % 2 AS grp1, datetime(start/1000,'unixepoch','+9 hours') AS start_kst, datetime(end_at/1000,'unixepoch','+9 hours') AS end_kst FROM gc_rounds ORDER BY start"
+          q gc_targets "SELECT t.round, t.user_id, t.from_level, t.from_exp, t.target, t.to_exp, p.level, p.exp, datetime(p.level_at/1000,'unixepoch','+9 hours') AS level_at_kst FROM gc_targets t LEFT JOIN profiles p ON p.user_id = t.user_id WHERE t.round IN (SELECT id FROM gc_rounds ORDER BY start DESC LIMIT 4) ORDER BY t.round, t.user_id"
           q dev_requests "SELECT * FROM dev_requests ORDER BY id"
           q dev_request_steps "SELECT * FROM dev_request_steps ORDER BY id"
           q dev_request_talk "SELECT * FROM dev_request_talk ORDER BY id"

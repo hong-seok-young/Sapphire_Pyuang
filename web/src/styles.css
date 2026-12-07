@@ -3959,6 +3959,12 @@ button.gd-member-row { cursor: pointer; }
 .gc-good-price small { width: 100%; text-align: center; font-size: 10px; font-weight: 400; color: var(--muted); }
 .gc-pic { flex: none; width: 30px; height: 30px; object-fit: contain; image-rendering: pixelated; }
 .gc-pic-s { width: 24px; height: 24px; }
+/* 개수 표: 숫자를 지운 그림 위에 그 물건의 개수 (제작자 2026-12-07 '지급하는 아이템 숫자로', GrowthShop.tsx Pic) */
+.gc-pic-n { position: relative; display: block; container-type: size; }
+.gc-pic-n img { display: block; width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; }
+.gc-pic-cnt { position: absolute; transform: translate(-50%, -50%); font-size: 9px; font-size: 25cqh; line-height: 1; font-weight: 800; color: #eef1f7; letter-spacing: -0.02em; white-space: nowrap; pointer-events: none; }
+.gc-pic-cnt-3 { font-size: 19cqh; }
+.gc-pic-pill { left: 79.4%; top: 82.5%; transform: translate(-50%, -50%); display: grid; place-items: center; height: 33cqh; min-width: 33cqh; padding: 0 5cqh; box-sizing: border-box; border-radius: 99px; background: #414960; }
 .gc-pic-emoji { display: grid; place-items: center; font-size: 22px; line-height: 1; }
 .gc-pic-s.gc-pic-emoji { font-size: 16px; }
 /* 물건을 누르면 구매 칸 위에 정보창 (게임 정보창처럼: 이름, 파란 쿨타임, 옵션 한 줄씩) */
