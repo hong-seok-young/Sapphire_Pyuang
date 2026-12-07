@@ -3,7 +3,7 @@
 // 토큰을 모르면 404. 사용 기록에 남지 않는다 (/api 밖이라 사용 기록 미들웨어를 안 거친다).
 import type { Env } from "../../server/auth";
 import { blobBytes } from "../../server/auth";
-import { diaryOwner, fillGap, perPct } from "../../server/diary";
+import { perPct } from "../../server/diary";
 import type { Rate } from "../../server/diary";
 
 interface Row {
@@ -72,7 +72,7 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env, params })
   }
   if (parts.length !== 1) return NOT();
 
-  const [settle, rateRows, runs, shots, others] = await Promise.all([
+  const [settle, rateRows, runs, shots] = await Promise.all([
     env.DB.prepare("SELECT id, at, runs, sum, carry_in, pay, carry_out FROM diary_settles WHERE id = ?").bind(share.settle_id).first<Settle>(),
     env.DB.prepare("SELECT level, per_pct, per_hour, test_pct FROM diary_rates").all<Rate>(),
     env.DB.prepare(
@@ -83,12 +83,6 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env, params })
     env.DB.prepare("SELECT s.id, s.run_id, s.side FROM diary_shots s JOIN diary_runs r ON r.id = s.run_id WHERE r.settle_id = ?")
       .bind(share.settle_id)
       .all<{ id: number; run_id: number; side: string }>(),
-    // 다른 사람 기록 (기록 사이 빈 구간이 그 사람 것이면 본주가 아니라 그 사람으로)
-    env.DB.prepare(
-      "SELECT author, lv_from, exp_from, lv_to, exp_to FROM diary_runs WHERE author <> COALESCE((SELECT who FROM diary_settles WHERE id = ?), '')",
-    )
-      .bind(share.settle_id)
-      .all<{ author: string; lv_from: number; exp_from: number; lv_to: number; exp_to: number }>(),
   ]);
   if (!settle) return NOT();
   const pic = new Map<string, number>(shots.results.map((s) => [`${s.run_id}:${s.side}`, s.id]));
@@ -118,27 +112,8 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env, params })
       })
       .join(" · ");
   };
-  const owner = diaryOwner(env);
-  const pos = (lv: number, exp: number) => lv * 100 + exp;
-  const otherSpans = others.results.map((o) => ({ who: o.author, from: pos(o.lv_from, o.exp_from), to: pos(o.lv_to, o.exp_to) }));
   const rows = runs.results
-    .map((r, i) => {
-      // 앞 기록 끝과 이 기록 시작 사이가 비면 그 구간은 본주가 직접 한 것
-      const before = runs.results[i - 1];
-      const jump = before ? pos(r.lv_from, r.exp_from) - pos(before.lv_to, before.exp_to) : 0;
-      const lvOf = (p: number) => {
-        const lv = Math.floor(p / 100 + 1e-9);
-        return `${lv} · ${pct(p - lv * 100)}`;
-      };
-      const gapRow =
-        before && jump > 0.0005
-          ? fillGap(pos(before.lv_to, before.exp_to), pos(r.lv_from, r.exp_from), otherSpans)
-              .map(
-                (g) =>
-                  `<div class="gap"><span>${esc(g.who ? g.who + "님" : owner ? owner + "님이 직접" : "본주가 직접")}</span><span>${lvOf(g.from)} → ${lvOf(g.to)}</span><span>+${pct(g.to - g.from)}</span><span>-</span></div>`,
-              )
-              .join("")
-          : "";
+    .map((r) => {
       const g = gain(r);
       const w = r.won ?? 0;
       const per = g > 0 ? w / g : 0;
@@ -148,7 +123,7 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env, params })
           ? `<figure><a href="${base}${id}" class="pic" data-cap="${esc(md(r.day))} ${name}"><img src="${base}${id}" alt="${name} 사진"></a><figcaption>${name}</figcaption></figure>`
           : `<figure><span class="none">사진 없음</span><figcaption>${name}</figcaption></figure>`;
       };
-      return `${gapRow}<div class="run">
+      return `<div class="run">
 <div class="tr">
 <span class="d">${esc(md(r.day))}<small>${esc(week(r.day))}</small></span>
 <span>${r.lv_from} · ${pct(r.exp_from)}${r.t_from ? `<small>${esc(hm(r.t_from))}</small>` : ""}</span>
