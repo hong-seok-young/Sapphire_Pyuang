@@ -309,9 +309,9 @@ export function DiaryPage({ me }: { me: Me }) {
             <small>시작 · 끝 스샷 두 장</small>
           </button>
         )}
-        <OpenRuns key={who} who={who} workers={workers} runs={open} others={others} rates={data.rates} owner={data.owner} onChange={() => void load()} />
+        <OpenRuns key={"open:" + who} who={who} workers={workers} runs={open} others={others} rates={data.rates} owner={data.owner} onChange={() => void load()} />
         <Rates rates={data.rates} onChange={() => void load()} />
-        <Settles key={who} who={who} settles={settlesOf} runs={mineRuns} others={others} rates={data.rates} owner={data.owner} onChange={() => void load()} />
+        <Settles key={"settle:" + who} who={who} settles={settlesOf} runs={mineRuns} others={others} rates={data.rates} owner={data.owner} onChange={() => void load()} />
       </div>
     </>
   );
