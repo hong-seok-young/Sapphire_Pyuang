@@ -41,6 +41,7 @@ import {
   isSpecial,
   itemPic,
   itemPicBlank,
+  needsBadge,
   packOf,
   qtyOf,
   saveGcSettings,
@@ -1198,6 +1199,14 @@ function Pic({ name, small, count }: { name: string; small?: boolean; count?: nu
     );
   }
   const src = itemPic(name) ?? (bp ? `/${bp.src}` : null);
+  if (src && count && needsBadge(name)) {
+    return (
+      <span className={cls + " gc-pic-n"}>
+        <img src={src} alt="" loading="lazy" />
+        <b className={"gc-pic-cnt gc-pic-pill" + (count >= 100 ? " gc-pic-cnt-3" : "")}>{count}</b>
+      </span>
+    );
+  }
   return src ? (
     <img className={cls} src={src} alt="" loading="lazy" />
   ) : (

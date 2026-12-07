@@ -325,11 +325,13 @@ export function itemPic(name: string): string | null {
  * 자리(그림 대비 %)는 그 스크립트가 찍은 숫자 가운데 */
 export function itemPicBlank(name: string): { src: string; x: number; y: number } | null {
   const key = picKey(name);
-  if (!key) return null;
-  const at =
-    key === "피닉스의심장" ? { x: 84.7, y: 79 } : key === "사나운멧돼지인형" ? { x: 81.7, y: 83 } : { x: 79.4, y: 82.5 };
-  return { src: `/data/gcoin/${encodeURIComponent(key + "_빈표")}.png?v=1`, ...at };
+  // 노래 둘만 (제작자 2026-12-07 '노래 2개랑 단짝의 축복만 바꾸면 돼': 나머지는 그림 표가 이미 맞다)
+  if (!key || !BLANK.has(key)) return null;
+  return { src: `/data/gcoin/${encodeURIComponent(key + "_빈표")}.png?v=1`, x: 79.4, y: 82.5 };
 }
+const BLANK = new Set(["자라의노래", "우파우파의노래"]);
+/** 그림에 개수 표가 없는 물건: 화면이 표째로 그린다 (단짝의 축복, 게임 도감 그림) */
+export const needsBadge = (name: string) => /단짝의?축복/.test(name.replace(/\s/g, ""));
 
 /** 물건 옵션 (게임 정보창 그대로, 고정이라 관리자가 적지 않는다. 제작자 2026-11-09 '옵션은 고정인데, 상점에서 템을 누르면 옵션이 뜨게').
  * 제작자가 보낸 거래소 스샷의 정보창에 보인 것만. 키는 띄어쓰기 없는 이름. 새 물건 옵션을 받으면 여기에 더한다 */
