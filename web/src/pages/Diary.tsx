@@ -133,7 +133,16 @@ const hgTime = (sec: number) => {
 };
 /** 헌그 금액 (초 단위, 원 반올림) */
 const hgWon = (sec: number) => Math.round((sec * HG_WON) / 3600);
-const hgMemo = (sec: number) => `헌팅그라운드 사냥 ${hgTime(sec)} · 시간당 ${won(HG_WON)}원으로 정산`;
+/** 남은 시간 글자 (14400 -> '4:00:00') */
+const clockText = (sec: number) => `${Math.floor(sec / 3600)}:${String(Math.floor((sec % 3600) / 60)).padStart(2, "0")}:${String(sec % 60).padStart(2, "0")}`;
+/** 헌그 메모, 남은 시간을 적었으면 같이 남겨 두어 고칠 때 다시 채운다 */
+const hgMemo = (sec: number, clock?: string | null) =>
+  `헌팅그라운드 사냥 ${hgTime(sec)}${clock ? ` · 남은 시간 ${clock}` : ""} · 시간당 ${won(HG_WON)}원으로 정산`;
+/** 메모에 남긴 남은 시간 [시작, 끝] */
+const memoClock = (m?: string | null): [string, string] => {
+  const x = /남은 시간 (\d+:\d{2}:\d{2}) → (\d+:\d{2}:\d{2})/.exec(m ?? "");
+  return x ? [x[1], x[2]] : ["", ""];
+};
 const isHgMemo = (m?: string | null) => !!m && m.startsWith("헌팅그라운드 사냥");
 /** 이 줄이 헌그 줄이면 몇 초 (메모의 시간 글자, 없으면 금액으로, 아니면 null) */
 function hgSeconds(r: Run): number | null {
@@ -159,7 +168,20 @@ function clockSec(v: string): number | null {
   return null;
 }
 /** 헌그 시간 적기 (시간 · 분 · 초, 처음 1시간) + 남은 시간 시작 · 끝으로 적기: 끄면 null */
-function HgPick({ seconds, set, from = "", to = "" }: { seconds: number | null; set: (s: number | null) => void; from?: string | null; to?: string | null }) {
+function HgPick({
+  seconds,
+  set,
+  from = "",
+  to = "",
+  onClock,
+}: {
+  seconds: number | null;
+  set: (s: number | null) => void;
+  from?: string | null;
+  to?: string | null;
+  /** 남은 시간 시작 · 끝이 다 맞으면 '4:00:00 → 3:49:18', 아니면 null */
+  onClock?: (c: string | null) => void;
+}) {
   const [h, setH] = useState(seconds === null ? "1" : String(Math.floor(seconds / 3600)));
   const [m, setM] = useState(seconds === null ? "0" : String(Math.floor((seconds % 3600) / 60)));
   const [sc, setSc] = useState(seconds === null ? "0" : String(seconds % 60));
@@ -171,10 +193,21 @@ function HgPick({ seconds, set, from = "", to = "" }: { seconds: number | null; 
     setCt(t);
     const a = clockSec(f);
     const b = clockSec(t);
-    if (a === null || b === null || a <= b) return;
+    if (a === null || b === null || a <= b) {
+      onClock?.(null);
+      return;
+    }
+    onClock?.(`${clockText(a)} → ${clockText(b)}`);
     const d = a - b;
     put(String(Math.floor(d / 3600)), String(Math.floor((d % 3600) / 60)), String(d % 60));
   };
+  // 사진에서 읽어 채운 남은 시간도 메모에 남게
+  useEffect(() => {
+    const x = clockSec(cf);
+    const y = clockSec(ct);
+    if (x !== null && y !== null && x > y) onClock?.(`${clockText(x)} → ${clockText(y)}`);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const clockIn = (v: string) => v.replace(/[^\d:]/g, "").slice(0, 8);
   const cfs = clockSec(cf);
   const cts = clockSec(ct);
@@ -215,6 +248,7 @@ function HgPick({ seconds, set, from = "", to = "" }: { seconds: number | null; 
           <em>→</em>
           <input className="mk-input" inputMode="numeric" placeholder="03:49:18" value={ct} onChange={(e) => putClock(cf, clockIn(e.target.value))} />
           {cf && ct && (cfs === null || cts === null || cfs <= cts) && <small className="dy-warn">시작이 끝보다 커야 해요</small>}
+          {!!cf !== !!ct && <small className="dy-warn">{cf ? "끝" : "시작"} 시간도 적어 주세요</small>}
         </div>
       )}
     </div>
@@ -585,6 +619,8 @@ function EditRun({ r, workers, onCancel, onSaved }: { r: Run; workers: string[];
   const [a, setA] = useState(sideOf(r.lv_from, r.exp_from, r.t_from));
   const [b, setB] = useState(sideOf(r.lv_to, r.exp_to, r.t_to));
   const [hg, setHg] = useState<number | null>(hgSeconds(r));
+  const [clk0, clk1] = memoClock(r.memo);
+  const [clock, setClock] = useState<string | null>(clk0 ? `${clk0} → ${clk1}` : null);
   const [err, setErr] = useState("");
   const wasHg = hgSeconds(r) !== null;
   const span = spanOf(a, b);
@@ -601,7 +637,7 @@ function EditRun({ r, workers, onCancel, onSaved }: { r: Run; workers: string[];
     // 헌그로 바꾸면 금액을 정해 두고 메모, 헌그를 끄면 그 메모와 단가를 지움, 그 밖에는 그대로
     const extra =
       hg !== null
-        ? { fixed: hgWon(hg), memo: hgMemo(hg) }
+        ? { fixed: hgWon(hg), memo: hgMemo(hg, clock) }
         : wasHg
           ? { memo: null }
           : { rate: r.rate };
@@ -620,7 +656,7 @@ function EditRun({ r, workers, onCancel, onSaved }: { r: Run; workers: string[];
         <b>끝</b>
         <SideFields v={b} set={setB} />
       </div>
-      <HgPick seconds={hg} set={setHg} />
+      <HgPick seconds={hg} set={setHg} from={clk0} to={clk1} onClock={setClock} />
       {hg !== null && hg > 0 && span && <Preview span={{ ...span, fixed: hgWon(hg) }} rates={[]} />}
       {err && <p className="dy-err">{err}</p>}
       <div className="dy-row">
@@ -698,6 +734,7 @@ function NewRun({
   const [shots, setShots] = useState<(Shot | null)[]>([null, null]);
   const [hg, setHg] = useState<number | null>(null);
   const [hgKey, setHgKey] = useState(0);
+  const [clock, setClock] = useState<string | null>(null);
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
   const both = useRef<HTMLInputElement>(null);
@@ -820,7 +857,7 @@ function NewRun({
     const day = kstDay(b.at > now - 30 * 86_400_000 && b.at <= now + 60_000 ? b.at : now);
     let id = 0;
     try {
-      ({ id } = await api<{ id: number }>("/api/diary/runs", "POST", { who, day, ...span, t_from: a.v.time, t_to: b.v.time, ...(hg !== null && hg > 0 ? { memo: hgMemo(hg) } : {}) }));
+      ({ id } = await api<{ id: number }>("/api/diary/runs", "POST", { who, day, ...span, t_from: a.v.time, t_to: b.v.time, ...(hg !== null && hg > 0 ? { memo: hgMemo(hg, clock) } : {}) }));
       for (const [side, p] of [
         ["from", a],
         ["to", b],
@@ -909,7 +946,7 @@ function NewRun({
               </button>
             )}
           </div>
-          <HgPick key={hgKey} seconds={hg} set={setHg} from={a?.hg} to={b?.hg} />
+          <HgPick key={hgKey} seconds={hg} set={setHg} from={a?.hg} to={b?.hg} onClock={setClock} />
           <Preview span={span} rates={rates} />
         </>
       )}
