@@ -307,6 +307,8 @@ const PICS = new Set([
   "알사탕",
   "자라의노래",
   "피닉스의심장",
+  // 단짝의 축복: 게임 도감 그림을 같은 밝은 칸에 넣은 것 (자료 scripts/make_gcoin_slot.py, 제작자 2026-12-07 '쟤만 테두리가 없잖아'), 개수 표는 화면이 그린다 (needsBadge)
+  "단짝의축복",
 ]);
 const picKey = (name: string) => {
   let key = name.replace(/\s/g, "");
