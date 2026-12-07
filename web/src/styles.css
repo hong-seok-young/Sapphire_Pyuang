@@ -5731,3 +5731,4 @@ a.cf-at { color: #9fb4ff; }
 .tile-corner.tile-corner-on span:last-child { animation: tile-on-blink 1.6s ease-in-out infinite; }
 @keyframes tile-on-blink { 50% { opacity: 0.4; } }
 @media (prefers-reduced-motion: reduce) { .tile-corner.tile-corner-on span:last-child { animation: none; } }
+.tile-corner.tile-corner-off span { color: var(--muted); }

@@ -314,10 +314,14 @@ function HomeGrid({
                 <TileIcon t={DIARY_TILE} />
               </span>
               <FitLine className="tile-title" text={me.diary ?? DIARY_TILE.title} wrap={false} />
-              {diaryOn.length > 0 && (
+              {diaryOn.length > 0 ? (
                 <span className="tile-corner tile-corner-on">
                   <span>{diaryOn.join(" · ")}</span>
                   <span>접속 중</span>
+                </span>
+              ) : (
+                <span className="tile-corner tile-corner-off">
+                  <span>오프라인</span>
                 </span>
               )}
             </a>
