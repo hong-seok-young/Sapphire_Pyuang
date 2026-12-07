@@ -3,7 +3,7 @@
 //
 // 기록 = 시작·끝 스샷 두 장. 사용자가 갤러리에서 고른 스샷을 AI 가 읽어(/api/diary/read: 레벨, 경험치 %, 게임 시각) 칸을 채우고 사람이 보고 고쳐 올린다.
 // 표는 한 줄에 날짜 · 시작 · 끝 · 증감 · 금액, 줄을 누르면 증거 사진. 금액 = 오른 % x 그 레벨 1%당 단가 (레벨이 오른 줄은 레벨마다 나눈다, 서버 valueOf 와 같은 셈).
-// 정산: 정산 안 한 줄 합 + 지난 이월, 1000원 아래는 버려 다음 정산으로.
+// 정산: 정산 안 한 줄 합, 10원 아래는 버린다 (2026-12-07 전 정산은 1000원).
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { api, apiHeaders } from "../auth";
 import type { Me } from "../auth";
@@ -68,7 +68,7 @@ interface Data {
   settles: Settle[];
 }
 
-const UNIT = 1000;
+const UNIT = 10; // 2026-12-07 부터 10원 아래만 절삭 (그 전 정산은 1000원)
 const kstDay = (ms: number) => new Date(ms + 9 * 3_600_000).toISOString().slice(0, 10);
 const WEEK = "일월화수목금토";
 const weekOf = (day: string) => WEEK[new Date(Date.parse(day + "T12:00:00+09:00")).getUTCDay()];
@@ -326,7 +326,7 @@ function OpenRuns({ who, workers, runs, others, rates, owner, onChange }: { who:
   const missing = vals.some((v) => v === null);
   const sum = vals.reduce<number>((t, v) => t + (v ?? 0), 0);
   const gain = runs.reduce((t, r) => t + gainOf(r), 0);
-  // 1000원 아래는 절삭 (이월 없음)
+  // 10원 아래는 절삭 (이월 없음)
   const total = sum;
   const pay = Math.max(0, Math.floor(total / UNIT) * UNIT);
   const settle = () => {

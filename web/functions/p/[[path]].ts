@@ -3,7 +3,7 @@
 // 토큰을 모르면 404. 사용 기록에 남지 않는다 (/api 밖이라 사용 기록 미들웨어를 안 거친다).
 import type { Env } from "../../server/auth";
 import { blobBytes } from "../../server/auth";
-import { diaryOwner, fillGap, perPct } from "../../server/diary";
+import { diaryOwner, fillGap, perPct, unitAt } from "../../server/diary";
 import type { Rate } from "../../server/diary";
 
 interface Row {
@@ -245,7 +245,7 @@ ${priceRows ? `<div class="box price"><div class="box-head"><b>단가</b></div>$
 ${settle.carry_in > 0.5 ? `<div><span>지난 이월</span><span>+${won(settle.carry_in)}원</span></div>` : ""}
 ${settle.carry_in > 0.5 ? `<div><span>합계</span><span>${won(total)}원</span></div>` : ""}
 <div class="big"><span>정산 (1,000원 단위)</span><span>${won(settle.pay)}원</span></div>
-${total - settle.pay - settle.carry_out > 0.5 ? `<div><span>절삭 (1,000원 미만)</span><span>${won(total - settle.pay - settle.carry_out)}원</span></div>` : ""}${settle.carry_out > 0.5 ? `<div><span>다음으로 이월</span><span>${won(settle.carry_out)}원</span></div>` : ""}
+${total - settle.pay - settle.carry_out > 0.5 ? `<div><span>절삭 (${won(unitAt(settle.at))}원 미만)</span><span>${won(total - settle.pay - settle.carry_out)}원</span></div>` : ""}${settle.carry_out > 0.5 ? `<div><span>다음으로 이월</span><span>${won(settle.carry_out)}원</span></div>` : ""}
 </div>
 </main>
 <div class="lb" id="lb" aria-hidden="true">

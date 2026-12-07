@@ -4,7 +4,7 @@
 //
 // 기록 한 줄 = 스샷 두 장(시작·끝)과 거기서 읽은 레벨·경험치 %·게임 시각 (diary_runs, diary_shots). 오른 % 에 레벨마다 1% 단가(diary_rates)를 곱한 것이 그 줄의 금액.
 // 단가는 1%당 원으로 적거나, 1시간 금액과 1시간 시험에서 오른 % 로 적으면 1%당 = 1시간 금액 / 시험 % (화면이 같은 셈, src/pages/Diary.tsx).
-// 정산(diary_settles): 아직 정산 안 한 줄을 모두 더하고 지난 이월을 더해 1000원 아래는 버리고(다음 정산으로 이월) 그 금액을 적는다. 정산한 줄은 그때 금액(won)으로 굳는다.
+// 정산(diary_settles): 아직 정산 안 한 줄을 모두 더하고 지난 이월을 더해 10원 아래는 버리고(2026-12-07 전 정산은 1000원) 그 금액을 적는다. 정산한 줄은 그때 금액(won)으로 굳는다.
 import type { Env, User } from "./auth";
 
 export const canUseDiary = (env: Env, me: User) => {
@@ -90,7 +90,10 @@ export function valueOf(run: Run, rates: Rate[]): number | null {
   return won;
 }
 
-export const UNIT = 1000;
+// 절삭 단위: 2026-12-07 0시(한국 시간) 정산부터 10원 아래만 절삭, 그 전 정산은 1000원 (제작자 2026-12-07 '오늘 이후로 십원 단위까지만 절삭')
+export const UNIT_FROM = Date.UTC(2026, 11, 6, 15);
+export const UNIT = 10;
+export const unitAt = (at: number) => (at < UNIT_FROM ? 1000 : UNIT);
 
 const num = (v: unknown, lo: number, hi: number) => {
   if (v === null || v === undefined || v === "") return null;

@@ -3,7 +3,7 @@
 // 공개 저장소의 실행 기록에는 아무것도 찍지 않는다 (그 작업은 비공개 저장소에서 돈다). 다른 부름은 404.
 // GET /api/diary/export -> { at, settles: [...], runs: [...] } (정산 전 줄은 지금 단가로 셈한 won)
 import type { Env } from "../../../server/auth";
-import { NOPE, readRates, valueOf } from "../../../server/diary";
+import { NOPE, UNIT, readRates, valueOf } from "../../../server/diary";
 import type { Run } from "../../../server/diary";
 import { verifyGithubOidc } from "../../../server/ghOidc";
 
@@ -28,10 +28,10 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
   }
   for (const o of Object.values(byWho)) {
     o.sum = Math.round(o.sum);
-    o.pay = Math.floor(o.sum / 1000) * 1000;
+    o.pay = Math.floor(o.sum / UNIT) * UNIT;
   }
   return new Response(
-    JSON.stringify({ at: Date.now(), settles: settles.results, open: { runs: open.length, sum: Math.round(sum), pay: Math.floor(sum / 1000) * 1000, byWho }, runs: list }, null, 1),
+    JSON.stringify({ at: Date.now(), settles: settles.results, open: { runs: open.length, sum: Math.round(sum), pay: Math.floor(sum / UNIT) * UNIT, byWho }, runs: list }, null, 1),
     { headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } },
   );
 };
