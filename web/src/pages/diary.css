@@ -153,3 +153,7 @@
 .dy-gap.dy-gap-other span:first-child { color: #ffb347; }
 .dy-overlap { margin: 0 6px 4px; padding: 3px 6px; font-size: 11px; color: #ff8a80; border: 1px solid rgba(255, 107, 107, 0.6); background: rgba(255, 107, 107, 0.08); }
 .dy-hgread { margin: -2px 0 6px; font-size: 11px; color: #8fd3ff; }
+.dy-hg-clock { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; margin-top: 6px; }
+.dy-hg-clock input { width: 5.6em; text-align: center; padding: 3px 4px; }
+.dy-hg-clock em { font-style: normal; font-size: 12px; color: #8fd3ff; }
+.dy-hg-clock small { flex-basis: 100%; font-size: 11px; }

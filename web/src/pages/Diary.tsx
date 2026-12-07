@@ -147,11 +147,37 @@ function hgSeconds(r: Run): number | null {
   if (isHgMemo(r.memo) && r.rate) return Math.max(1, Math.round(((gainOf(r) * r.rate) / HG_WON) * 3600));
   return null;
 }
-/** 헌그 시간 적기 (시간 · 분 · 초, 처음 1시간): 끄면 null */
-function HgPick({ seconds, set }: { seconds: number | null; set: (s: number | null) => void }) {
+/** '3:59:43', '03:59:43', '035943', '59:43' -> 초 (틀리면 null) */
+function clockSec(v: string): number | null {
+  const t = v.trim();
+  let m = /^(\d{1,2}):(\d{1,2}):(\d{1,2})$/.exec(t);
+  if (m) return Number(m[3]) > 59 || Number(m[2]) > 59 ? null : Number(m[1]) * 3600 + Number(m[2]) * 60 + Number(m[3]);
+  m = /^(\d{1,2}):(\d{1,2})$/.exec(t);
+  if (m) return Number(m[2]) > 59 ? null : Number(m[1]) * 60 + Number(m[2]);
+  m = /^(\d{1,2})(\d{2})(\d{2})$/.exec(t);
+  if (m) return Number(m[3]) > 59 || Number(m[2]) > 59 ? null : Number(m[1]) * 3600 + Number(m[2]) * 60 + Number(m[3]);
+  return null;
+}
+/** 헌그 시간 적기 (시간 · 분 · 초, 처음 1시간) + 남은 시간 시작 · 끝으로 적기: 끄면 null */
+function HgPick({ seconds, set, from = "", to = "" }: { seconds: number | null; set: (s: number | null) => void; from?: string | null; to?: string | null }) {
   const [h, setH] = useState(seconds === null ? "1" : String(Math.floor(seconds / 3600)));
   const [m, setM] = useState(seconds === null ? "0" : String(Math.floor((seconds % 3600) / 60)));
   const [sc, setSc] = useState(seconds === null ? "0" : String(seconds % 60));
+  // 헌그 남은 시간 시작 · 끝 (스샷에서 읽은 값, 직접 적어도 된다): 둘 다 맞으면 줄어든 만큼이 시간
+  const [cf, setCf] = useState(from ?? "");
+  const [ct, setCt] = useState(to ?? "");
+  const putClock = (f: string, t: string) => {
+    setCf(f);
+    setCt(t);
+    const a = clockSec(f);
+    const b = clockSec(t);
+    if (a === null || b === null || a <= b) return;
+    const d = a - b;
+    put(String(Math.floor(d / 3600)), String(Math.floor((d % 3600) / 60)), String(d % 60));
+  };
+  const clockIn = (v: string) => v.replace(/[^\d:]/g, "").slice(0, 8);
+  const cfs = clockSec(cf);
+  const cts = clockSec(ct);
   const put = (hs: string, ms: string, ss: string) => {
     setH(hs);
     setM(ms);
@@ -180,6 +206,15 @@ function HgPick({ seconds, set }: { seconds: number | null; set: (s: number | nu
           <em>분</em>
           <input className="mk-input" inputMode="numeric" value={sc} onChange={(e) => put(h, m, dig(e.target.value))} />
           <em>초</em>
+        </div>
+      )}
+      {seconds !== null && (
+        <div className="dy-hg-clock">
+          <em>남은 시간</em>
+          <input className="mk-input" inputMode="numeric" placeholder="03:59:43" value={cf} onChange={(e) => putClock(clockIn(e.target.value), ct)} />
+          <em>→</em>
+          <input className="mk-input" inputMode="numeric" placeholder="03:49:18" value={ct} onChange={(e) => putClock(cf, clockIn(e.target.value))} />
+          {cf && ct && (cfs === null || cts === null || cfs <= cts) && <small className="dy-warn">시작이 끝보다 커야 해요</small>}
         </div>
       )}
     </div>
@@ -874,12 +909,7 @@ function NewRun({
               </button>
             )}
           </div>
-          <HgPick key={hgKey} seconds={hg} set={setHg} />
-          {hgRead !== null && (
-            <p className="dy-hgread">
-              헌그 남은 시간 {a?.hg} → {b?.hg} · {hgTime(hgRead)}
-            </p>
-          )}
+          <HgPick key={hgKey} seconds={hg} set={setHg} from={a?.hg} to={b?.hg} />
           <Preview span={span} rates={rates} />
         </>
       )}
