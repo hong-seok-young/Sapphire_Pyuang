@@ -62,6 +62,19 @@ export async function nextRound(env: Env, grp: Grp, now = Date.now(), rounds?: R
   if (!rs) return defaultRound(cur.start + RACE_CYCLE * DAY, grp);
   return rs.find((r) => r.start > now) ?? null;
 }
+/**
+ * 판을 닫는 때: 같은 군의 다음 판이 시작하는 때 (제작자 2026-12-07 '성장 반영했는데 왜 % 가 안 올라가' -> '다음 판이 정해질 때까지 계속 반영,
+ * 이번에도 기간 지났지만 반영할 수 있게'). 그때까지는 끝난 판도 지금 레벨로 달성률·순위·상금을 셈하고, 닫힌 뒤에는 닫힌 때 레벨로 멈춘다.
+ * 다음 판을 안 정했으면 닫지 않는다 (Infinity). 기본 판은 다음 기본 판 시작 때
+ */
+export function closeOf(round: Round, rounds: Round[] | null): number {
+  const next = rounds ? rounds.find((r) => r.start > round.start)?.start : round.start + RACE_CYCLE * DAY;
+  // 이 규칙 전(2026-12-08 0시)에 이미 다음 판이 시작한 판은 예전처럼 끝난 때로 (남긴 결과를 바꾸지 않게)
+  if (next !== undefined && next <= LIVE_FROM) return round.end;
+  return next ?? Infinity;
+}
+const LIVE_FROM = Date.UTC(2026, 11, 7, 15);
+
 /** 담당자가 목표를 정하는 판: 진행 중이거나 첫 판 전이면 그 판, 끝났으면 다음 판 (안 정했으면 null) */
 export async function targetRound(env: Env, grp: Grp, now = Date.now(), rounds?: Round[] | null): Promise<Round | null> {
   const rs = rounds === undefined ? await readRounds(env, grp) : rounds;
@@ -107,11 +120,13 @@ export function progress(fromLevel: number, fromExp: number, target: number, lev
 }
 
 /** 이 판의 목표와 순위 (prizes 는 1~5위 상금) */
-export async function raceState(env: Env, round: Round, prizes: number[], now = Date.now()): Promise<RaceEntry[]> {
-  // 끝난 판은 끝날 때의 레벨로 (쉬는 주에 오른 레벨로 달성률이 바뀌지 않게)
-  const { start, end } = round;
+export async function raceState(env: Env, round: Round, prizes: number[], now = Date.now(), rounds?: Round[] | null): Promise<RaceEntry[]> {
+  // 다음 판이 시작해 닫힌 판은 닫힌 때의 레벨로, 그 전에는 끝났어도 지금 레벨로 (closeOf: 끝난 뒤에 늦게 적은 성장도 반영)
+  const { start } = round;
+  const close = closeOf(round, rounds === undefined ? await readRounds(env, roundGrp(round.id)) : rounds);
+  const end = Number.isFinite(close) ? close : 8.64e15;
   const at = (col: "level" | "exp") =>
-    now >= end
+    now >= close
       ? `COALESCE((SELECT l.${col} FROM level_log l WHERE l.user_id = t.user_id AND l.at < ${end} ORDER BY l.at DESC LIMIT 1), p.${col})`
       : `p.${col}`;
   const { results } = await env.DB.prepare(
@@ -176,9 +191,10 @@ export async function awardRace(env: Env, round: Round, list: RaceEntry[]): Prom
  * 추월 차트 (제작자 2026-11-09 '누가 추월하고 이런 거도 차트로, x축은 2주 y축은 달성률'): 사람마다 [때, 달성률] 점들.
  * 판 시작 때 자리(그 전 마지막 기록)에서 시작해 판 안의 기록마다, 달성률은 지금까지의 최고 (오타 수정으로 내려간 점은 그리지 않는다)
  */
-async function raceSeries(env: Env, round: Round, list: RaceEntry[]): Promise<Record<string, [number, number][]>> {
+async function raceSeries(env: Env, round: Round, list: RaceEntry[], close: number): Promise<Record<string, [number, number][]>> {
   if (!list.length) return {};
-  const { start, end } = round;
+  const { start } = round;
+  const end = Number.isFinite(close) ? close : 8.64e15;
   const ids = JSON.stringify(list.map((e) => e.id));
   const [before, during] = await Promise.all([
     env.DB.prepare(
@@ -208,7 +224,8 @@ async function raceSeries(env: Env, round: Round, list: RaceEntry[]): Promise<Re
   };
   for (const r of before.results) add(r.id, start, r.level, r.exp);
   for (const e of list) if (!out[e.id]) out[e.id] = [[start, 0]];
-  for (const r of during.results) add(r.id, r.at, r.level, r.exp);
+  // 끝난 뒤(닫히기 전)에 늦게 적은 기록은 그래프 끝(판 끝)에 찍는다
+  for (const r of during.results) add(r.id, Math.min(r.at, round.end), r.level, r.exp);
   return out;
 }
 
@@ -218,9 +235,9 @@ export async function raceData(env: Env, grp: Grp, now = Date.now(), pre?: { rou
   const [rounds, prizes] = pre ? [pre.rounds, pre.prizes] : await Promise.all([readRounds(env, grp), readRank(env, grp)]);
   const round = await currentRound(env, grp, now, rounds);
   const nx = await nextRound(env, grp, now, rounds);
-  const list = await raceState(env, round, prizes, now);
+  const list = await raceState(env, round, prizes, now, rounds);
   const [series, , up] = await Promise.all([
-    raceSeries(env, round, list),
+    raceSeries(env, round, list, closeOf(round, rounds)),
     awardRace(env, round, list),
     nx
       ? env.DB.prepare("SELECT user_id AS id, from_level AS fromLevel, target, COALESCE(to_exp, 0) AS toExp FROM gc_targets WHERE round = ?")
@@ -265,11 +282,13 @@ export async function raceBefore(env: Env, me: User) {
   if (!canUseGcoin(me)) return null;
   const now = Date.now();
   for (const grp of [1, 2] as Grp[]) {
-    const round = await currentRound(env, grp, now);
-    if (now < round.start || now >= round.end) continue;
+    const rounds = await readRounds(env, grp);
+    const round = await currentRound(env, grp, now, rounds);
+    // 끝났어도 다음 판이 시작하기 전이면 반영한다 (closeOf)
+    if (now < round.start || now >= closeOf(round, rounds)) continue;
     if (!(await env.DB.prepare("SELECT 1 AS x FROM gc_targets WHERE round = ? AND user_id = ?").bind(round.id, me.id).first())) continue;
     const prizes = await readRank(env, grp);
-    const mine = (await raceState(env, round, prizes)).find((e) => e.id === me.id);
+    const mine = (await raceState(env, round, prizes, now, rounds)).find((e) => e.id === me.id);
     if (mine) return { round, prizes, mine };
   }
   return null;
@@ -320,36 +339,41 @@ function roundOf(id: number, rounds: Round[] | null): Round {
 }
 
 /**
- * 끝났는데 아직 결과를 안 남긴 판(목표가 있는 판)을 끝날 때 레벨로 셈해 gc_round_results 에 남긴다. 판마다 한 번 (round, user_id 키).
- * 상금은 실제로 넣은 장부(gc_ledger ref 'race:<id>')로. 계정을 지워도 결과 줄은 남는다 (기록은 평생)
+ * 끝난 판(목표가 있는 판)의 결과를 gc_round_results 에 남긴다 (round, user_id 키). 상금은 실제로 넣은 장부(gc_ledger ref 'race:<id>')로.
+ * 끝났지만 아직 닫히지 않은 판(다음 판 시작 전, closeOf)은 늦게 적은 성장이 바뀌므로 부를 때마다 다시 쓰고, 닫힌 판은 한 번만 (그 뒤 그대로).
+ * 계정을 지워도 결과 줄은 남는다 (기록은 평생)
  */
 export async function snapshotEnded(env: Env, now = Date.now()): Promise<void> {
   const { results } = await env.DB.prepare(
-    "SELECT DISTINCT round FROM gc_targets WHERE round NOT IN (SELECT round FROM gc_round_results)",
-  ).all<{ round: number }>();
+    "SELECT t.round AS round, (SELECT MAX(r.saved_at) FROM gc_round_results r WHERE r.round = t.round) AS saved FROM gc_targets t GROUP BY t.round",
+  ).all<{ round: number; saved: number | null }>();
   if (!results.length) return;
   const cache = new Map<Grp, [Round[] | null, number[]]>();
-  for (const { round: id } of results) {
+  for (const { round: id, saved } of results) {
     const grp = roundGrp(id);
     if (!cache.has(grp)) cache.set(grp, await Promise.all([readRounds(env, grp), readRank(env, grp)]));
     const [rounds, prizes] = cache.get(grp)!;
     const r = roundOf(id, rounds);
     if (now < r.end) continue;
-    const list = await raceState(env, r, prizes, now);
+    // 닫힌 뒤에 한 번 남긴 판은 그대로 둔다
+    const close = closeOf(r, rounds);
+    if (saved !== null && now >= close && saved >= close) continue;
+    const list = await raceState(env, r, prizes, now, rounds);
     if (!list.length) continue;
     await awardRace(env, r, list);
     const paid = await env.DB.prepare("SELECT user_id AS id, delta FROM gc_ledger WHERE kind = 'race' AND ref = ?")
       .bind(`race:${r.id}`)
       .all<{ id: string; delta: number }>();
     const coin = new Map(paid.results.map((p) => [p.id, p.delta]));
-    await env.DB.batch(
-      list.map((e) =>
+    await env.DB.batch([
+      env.DB.prepare("DELETE FROM gc_round_results WHERE round = ?").bind(r.id),
+      ...list.map((e) =>
         env.DB.prepare(
-          "INSERT OR IGNORE INTO gc_round_results (round, start, end_at, rank, user_id, from_level, target, to_exp, level, exp, done_at, pct, coins, saved_at) " +
+          "INSERT OR REPLACE INTO gc_round_results (round, start, end_at, rank, user_id, from_level, target, to_exp, level, exp, done_at, pct, coins, saved_at) " +
             "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         ).bind(r.id, r.start, r.end, e.rank, e.id, e.fromLevel, e.target, e.toExp, e.level, e.exp, e.doneAt, e.pct, coin.get(e.id) ?? 0, now),
       ),
-    );
+    ]);
   }
 }
 

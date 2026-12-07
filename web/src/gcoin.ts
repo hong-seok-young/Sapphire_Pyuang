@@ -308,12 +308,27 @@ const PICS = new Set([
   "자라의노래",
   "피닉스의심장",
 ]);
-export function itemPic(name: string): string | null {
+const picKey = (name: string) => {
   let key = name.replace(/\s/g, "");
   if (/멧돼지/.test(key)) key = "사나운멧돼지인형";
   if (/피닉스|피닉|피심/.test(key)) key = "피닉스의심장";
+  return PICS.has(key) ? key : null;
+};
+export function itemPic(name: string): string | null {
+  const key = picKey(name);
   // ?v=2: 밝은 칸으로 바꾼 그림 (2026-11-10, 하루 캐시라 바로 새 그림을 받게. 그림을 다시 바꾸면 올린다)
-  return PICS.has(key) ? `/data/gcoin/${encodeURIComponent(key)}.png?v=2` : null;
+  return key ? `/data/gcoin/${encodeURIComponent(key)}.png?v=2` : null;
+}
+
+/** 개수 표의 숫자를 지운 그림과 숫자 자리 (제작자 2026-12-07: 자라의노래 1개·우파우파의노래 3개인데 그림 표에 '20' 이 박혀 있었다,
+ * '지급하는 아이템 숫자로'). 숫자는 화면이 그 물건의 개수로 쓴다 (GrowthShop.tsx Pic). 그림은 자료 scripts/make_gcoin_blank.py,
+ * 자리(그림 대비 %)는 그 스크립트가 찍은 숫자 가운데 */
+export function itemPicBlank(name: string): { src: string; x: number; y: number } | null {
+  const key = picKey(name);
+  if (!key) return null;
+  const at =
+    key === "피닉스의심장" ? { x: 84.7, y: 79 } : key === "사나운멧돼지인형" ? { x: 81.7, y: 83 } : { x: 79.4, y: 82.5 };
+  return { src: `/data/gcoin/${encodeURIComponent(key + "_빈표")}.png?v=1`, ...at };
 }
 
 /** 물건 옵션 (게임 정보창 그대로, 고정이라 관리자가 적지 않는다. 제작자 2026-11-09 '옵션은 고정인데, 상점에서 템을 누르면 옵션이 뜨게').
