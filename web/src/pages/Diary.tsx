@@ -124,50 +124,62 @@ function valueOf(r: Span, rates: Rate[]): number | null {
 }
 /** 헌팅그라운드 사냥은 시간당 7,000원 (제작자 2026-11-26, 서버 server/diary.ts HG_WON) */
 const HG_WON = 7000;
-/** 헌그 시간 글자 (90 -> '1시간 30분') */
-const hgTime = (min: number) => {
-  const h = Math.floor(min / 60);
-  const m = min % 60;
-  return [h ? `${h}시간` : "", m ? `${m}분` : ""].filter(Boolean).join(" ") || "0분";
+/** 헌그 시간 글자 (625 -> '10분 25초', 초 단위, 제작자 2026-12-07 '헌그 사냥은 초 단위로') */
+const hgTime = (sec: number) => {
+  const h = Math.floor(sec / 3600);
+  const m = Math.floor((sec % 3600) / 60);
+  const s = sec % 60;
+  return [h ? `${h}시간` : "", m ? `${m}분` : "", s ? `${s}초` : ""].filter(Boolean).join(" ") || "0초";
 };
-/** 헌그 금액 (분 단위, 원 반올림) */
-const hgWon = (min: number) => Math.round((min * HG_WON) / 60);
-const hgMemo = (min: number) => `헌팅그라운드 사냥 ${hgTime(min)} · 시간당 ${won(HG_WON)}원으로 정산`;
+/** 헌그 금액 (초 단위, 원 반올림) */
+const hgWon = (sec: number) => Math.round((sec * HG_WON) / 3600);
+const hgMemo = (sec: number) => `헌팅그라운드 사냥 ${hgTime(sec)} · 시간당 ${won(HG_WON)}원으로 정산`;
 const isHgMemo = (m?: string | null) => !!m && m.startsWith("헌팅그라운드 사냥");
-/** 이 줄이 헌그 줄이면 몇 분 (아니면 null) */
-function hgMinutes(r: Run): number | null {
-  if (r.fixed && r.fixed > 0) return Math.max(1, Math.round((r.fixed / HG_WON) * 60));
-  if (isHgMemo(r.memo) && r.rate) return Math.max(1, Math.round(((gainOf(r) * r.rate) / HG_WON) * 60));
+/** 이 줄이 헌그 줄이면 몇 초 (메모의 시간 글자, 없으면 금액으로, 아니면 null) */
+function hgSeconds(r: Run): number | null {
+  if (isHgMemo(r.memo)) {
+    const t = r.memo!.split("·")[0];
+    const n = (re: RegExp) => Number(re.exec(t)?.[1] ?? 0);
+    const sec = n(/(\d+)시간/) * 3600 + n(/(\d+)분/) * 60 + n(/(\d+)초/);
+    if (sec > 0) return sec;
+  }
+  if (r.fixed && r.fixed > 0) return Math.max(1, Math.round((r.fixed / HG_WON) * 3600));
+  if (isHgMemo(r.memo) && r.rate) return Math.max(1, Math.round(((gainOf(r) * r.rate) / HG_WON) * 3600));
   return null;
 }
-/** 헌그 시간 적기 (시간 · 분, 처음 1시간): 끄면 null */
-function HgPick({ minutes, set }: { minutes: number | null; set: (m: number | null) => void }) {
-  const [h, setH] = useState(minutes === null ? "1" : String(Math.floor(minutes / 60)));
-  const [m, setM] = useState(minutes === null ? "0" : String(minutes % 60));
-  const put = (hs: string, ms: string) => {
+/** 헌그 시간 적기 (시간 · 분 · 초, 처음 1시간): 끄면 null */
+function HgPick({ seconds, set }: { seconds: number | null; set: (s: number | null) => void }) {
+  const [h, setH] = useState(seconds === null ? "1" : String(Math.floor(seconds / 3600)));
+  const [m, setM] = useState(seconds === null ? "0" : String(Math.floor((seconds % 3600) / 60)));
+  const [sc, setSc] = useState(seconds === null ? "0" : String(seconds % 60));
+  const put = (hs: string, ms: string, ss: string) => {
     setH(hs);
     setM(ms);
-    set((Number(hs) || 0) * 60 + Math.min(59, Number(ms) || 0));
+    setSc(ss);
+    set((Number(hs) || 0) * 3600 + Math.min(59, Number(ms) || 0) * 60 + Math.min(59, Number(ss) || 0));
   };
+  const dig = (v: string) => v.replace(/\D/g, "").slice(0, 2);
   return (
     <div className="dy-hg">
       <label className="dy-hg-on">
         <input
           type="checkbox"
-          checked={minutes !== null}
+          checked={seconds !== null}
           onChange={(e) => {
             if (!e.target.checked) return set(null);
-            put(h || "1", m || "0");
+            put(h || "1", m || "0", sc || "0");
           }}
         />
         <span>헌팅그라운드 (시간당 {won(HG_WON)}원)</span>
       </label>
-      {minutes !== null && (
+      {seconds !== null && (
         <div className="dy-hg-h">
-          <input className="mk-input" inputMode="numeric" value={h} onChange={(e) => put(e.target.value.replace(/\D/g, "").slice(0, 2), m)} />
+          <input className="mk-input" inputMode="numeric" value={h} onChange={(e) => put(dig(e.target.value), m, sc)} />
           <em>시간</em>
-          <input className="mk-input" inputMode="numeric" value={m} onChange={(e) => put(h, e.target.value.replace(/\D/g, "").slice(0, 2))} />
+          <input className="mk-input" inputMode="numeric" value={m} onChange={(e) => put(h, dig(e.target.value), sc)} />
           <em>분</em>
+          <input className="mk-input" inputMode="numeric" value={sc} onChange={(e) => put(h, m, dig(e.target.value))} />
+          <em>초</em>
         </div>
       )}
     </div>
@@ -537,9 +549,9 @@ function EditRun({ r, workers, onCancel, onSaved }: { r: Run; workers: string[];
   const [who, setWho] = useState(r.author);
   const [a, setA] = useState(sideOf(r.lv_from, r.exp_from, r.t_from));
   const [b, setB] = useState(sideOf(r.lv_to, r.exp_to, r.t_to));
-  const [hg, setHg] = useState<number | null>(hgMinutes(r));
+  const [hg, setHg] = useState<number | null>(hgSeconds(r));
   const [err, setErr] = useState("");
-  const wasHg = hgMinutes(r) !== null;
+  const wasHg = hgSeconds(r) !== null;
   const span = spanOf(a, b);
   const save = () => {
     const s = span;
@@ -573,7 +585,7 @@ function EditRun({ r, workers, onCancel, onSaved }: { r: Run; workers: string[];
         <b>끝</b>
         <SideFields v={b} set={setB} />
       </div>
-      <HgPick minutes={hg} set={setHg} />
+      <HgPick seconds={hg} set={setHg} />
       {hg !== null && hg > 0 && span && <Preview span={{ ...span, fixed: hgWon(hg) }} rates={[]} />}
       {err && <p className="dy-err">{err}</p>}
       <div className="dy-row">
@@ -758,7 +770,7 @@ function NewRun({
   const hgRead = hgFrom !== null && hgTo !== null && hgFrom > hgTo ? hgFrom - hgTo : null;
   useEffect(() => {
     if (hgRead === null) return;
-    setHg(Math.max(1, Math.round(hgRead / 60)));
+    setHg(hgRead);
     setHgKey((k) => k + 1);
   }, [hgRead]);
   const base = a && b ? spanOf(a.v, b.v) : null;
@@ -862,10 +874,10 @@ function NewRun({
               </button>
             )}
           </div>
-          <HgPick key={hgKey} minutes={hg} set={setHg} />
+          <HgPick key={hgKey} seconds={hg} set={setHg} />
           {hgRead !== null && (
             <p className="dy-hgread">
-              헌그 남은 시간 {a?.hg} → {b?.hg} · {Math.floor(hgRead / 60)}분 {hgRead % 60}초
+              헌그 남은 시간 {a?.hg} → {b?.hg} · {hgTime(hgRead)}
             </p>
           )}
           <Preview span={span} rates={rates} />
