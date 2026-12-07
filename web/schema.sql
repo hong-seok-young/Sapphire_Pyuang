@@ -1348,3 +1348,10 @@ CREATE TABLE IF NOT EXISTS diary_shares (
   created_by TEXT NOT NULL,
   created_at INTEGER NOT NULL
 );
+
+-- 비공개 일지의 접속 토글 (functions/api/diary/online.ts): 같이 하는 사람마다 지금 본주 캐릭터에 들어가 있는지. 기록·정산과 상관없다
+CREATE TABLE IF NOT EXISTS diary_online (
+  who TEXT PRIMARY KEY,
+  is_on INTEGER NOT NULL DEFAULT 0,
+  at INTEGER NOT NULL
+);

@@ -15,6 +15,18 @@ export const canUseDiary = (env: Env, me: User) => {
 /** 칸·화면에 보일 이름 (이름도 공개 저장소에 적지 않는다) */
 export const diaryTitle = (env: Env) => (env.DIARY_TITLE ?? "").trim().slice(0, 20) || "일지";
 
+/** 같이 하는 사람 = 보는 사람에서 본주를 뺀 사람 (접속 토글을 쓴다) */
+export const diaryPartners = (env: Env) =>
+  (env.DIARY_VIEWERS ?? "").split(",").map((s) => s.trim()).filter((s) => s && s !== diaryOwner(env));
+
+/** 이 세션의 사람이 같이 하는 사람 중 누구인지 (같이 쓰는 캐릭터로 들어왔으면 원래 사람의 캐릭터들에서 찾는다), 아니면 null */
+export const partnerOf = (env: Env, me: User) => {
+  const list = diaryPartners(env);
+  // 같이 쓰는 캐릭터(본주)로 바꿔 들어와 있으면 chars 는 본주 것이라 원래 사람(via)으로 본다
+  const mine = me.via ? [me.via] : (me.chars ?? [me.id]);
+  return mine.find((c) => list.includes(c)) ?? null;
+};
+
 /** 본주 닉네임 (비밀값 DIARY_OWNER, 없으면 빈 글): 기록 사이 비는 구간은 본주가 직접 한 것 */
 export const diaryOwner = (env: Env) => (env.DIARY_OWNER ?? "").trim().slice(0, 20);
 

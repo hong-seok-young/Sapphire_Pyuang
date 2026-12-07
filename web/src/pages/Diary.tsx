@@ -53,6 +53,10 @@ interface Settle {
 interface Data {
   /** 본주 (기록 사이 비는 구간 = 본주가 직접 한 구간) */
   owner?: string;
+  /** 같이 하는 사람마다 지금 본주 캐릭터에 들어가 있는지 (접속 토글, 기록과 상관없다) */
+  partners?: { who: string; on: boolean; at: number | null }[];
+  /** 나는 같이 하는 사람 중 누구인지 (본주로 들어왔으면 null) */
+  meAs?: string | null;
   runs: Run[];
   rates: Rate[];
   settles: Settle[];
@@ -170,7 +174,14 @@ export function DiaryPage({ me }: { me: Me }) {
       if (document.visibilityState === "visible") void load();
     };
     document.addEventListener("visibilitychange", on);
-    return () => document.removeEventListener("visibilitychange", on);
+    // 상대 접속 표시를 보려고 보는 동안 1분마다
+    const t = window.setInterval(() => {
+      if (document.visibilityState === "visible") void load();
+    }, 60_000);
+    return () => {
+      document.removeEventListener("visibilitychange", on);
+      window.clearInterval(t);
+    };
   }, []);
 
   if (!data)
@@ -186,6 +197,9 @@ export function DiaryPage({ me }: { me: Me }) {
     <>
       <TopBar title={title} />
       <div className="dy">
+        {data.partners && data.partners.length > 0 && (
+          <OnlineBar owner={data.owner} partners={data.partners} meAs={data.meAs ?? null} onChange={(partners) => setData({ ...data, partners })} />
+        )}
         {adding ? (
           <NewRun
             rates={data.rates}
@@ -951,6 +965,55 @@ function SendSheet({ s, onMade }: { s: Settle; onMade: () => void }) {
       {url && (
         <input className="mk-input dy-send-url" readOnly value={url} onFocus={(e) => e.currentTarget.select()} aria-label="정산서 링크" />
       )}
+    </div>
+  );
+}
+
+/** 접속 토글 (제작자 2026-12-07): 같이 하는 사람끼리 지금 본주 캐릭터에 누가 들어가 있는지만. 켜고 끄면 상대 폰에 알림. 기록·정산과는 상관없다 */
+function OnlineBar({ owner, partners, meAs, onChange }: { owner?: string; partners: { who: string; on: boolean; at: number | null }[]; meAs: string | null; onChange: (p: { who: string; on: boolean; at: number | null }[]) => void }) {
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const toggle = async (on: boolean) => {
+    if (busy || !meAs) return;
+    const before = partners;
+    onChange(partners.map((p) => (p.who === meAs ? { ...p, on, at: Date.now() } : p)));
+    setBusy(true);
+    setErr("");
+    try {
+      await api("/api/diary/online", "POST", { on });
+    } catch (e) {
+      onChange(before);
+      setErr((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const since = (at: number | null) => {
+    if (!at) return "";
+    const m = Math.max(0, Math.round((Date.now() - at) / 60_000));
+    return m < 1 ? "방금" : m < 60 ? `${m}분째` : `${Math.floor(m / 60)}시간 ${m % 60}분째`;
+  };
+  const busyOther = partners.find((p) => p.on && p.who !== meAs);
+  return (
+    <div className="dy-online">
+      <div className="dy-online-head">{owner ? `지금 ${owner} 접속` : "지금 접속"}</div>
+      {partners.map((p) => {
+        const mine = p.who === meAs;
+        return (
+          <div key={p.who} className={`dy-online-row${p.on ? " is-on" : ""}`}>
+            <span className="dy-online-dot" />
+            <span className="dy-online-name">{p.who}{mine ? " (나)" : ""}</span>
+            <span className="dy-online-state">{p.on ? `접속 중 · ${since(p.at)}` : "꺼짐"}</span>
+            {mine && (
+              <button className={`dy-switch${p.on ? " on" : ""}`} role="switch" aria-checked={p.on} disabled={busy} onClick={() => void toggle(!p.on)}>
+                <i />
+              </button>
+            )}
+          </div>
+        );
+      })}
+      {busyOther && meAs && <div className="dy-online-warn">{busyOther.who} 님이 접속 중이에요</div>}
+      {err && <div className="dy-online-warn">{err}</div>}
     </div>
   );
 }

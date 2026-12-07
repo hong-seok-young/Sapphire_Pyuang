@@ -33,6 +33,7 @@ const KIND_TITLE = {
   fix: "🚨 오류·개선 접수",
   talk_up: "💬 톡방 올리기",
   push_test: "🔔 폰 알림 시험",
+  online: "🟢 접속 알림",
 };
 
 self.addEventListener("install", () => self.skipWaiting());

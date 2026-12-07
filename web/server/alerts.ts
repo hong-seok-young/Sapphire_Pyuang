@@ -43,6 +43,8 @@ export const ALERT_KINDS = {
   fix: true,
   // 폰 알림 시험 (내 정보 > 알림 설정의 '시험 알림', functions/api/push.ts): 설정에 줄이 없다
   push_test: true,
+  // 비공개 일지의 접속 토글 (functions/api/diary/online.ts): 보는 사람끼리만, 설정에 줄이 없다
+  online: true,
 } as const;
 export type AlertKind = keyof typeof ALERT_KINDS;
 export const isAlertKind = (k: unknown): k is AlertKind => typeof k === "string" && k in ALERT_KINDS;
