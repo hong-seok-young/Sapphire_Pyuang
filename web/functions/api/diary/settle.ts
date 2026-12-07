@@ -1,4 +1,4 @@
-// POST /api/diary/settle { who } -> 그 사람의 정산: 아직 정산 안 한 그 사람 줄 금액 합, 10원 아래는 절삭 (이월 없음, 2026-12-07 부터, 그 전 정산은 1000원). 줄은 그 금액으로 굳는다
+// POST /api/diary/settle { who } -> 그 사람의 정산: 아직 정산 안 한 그 사람 줄 금액 합, 100원 아래는 절삭 (이월 없음, 2026-12-07 부터, 그 전 정산은 1000원). 줄은 그 금액으로 굳는다
 // DELETE /api/diary/settle?who= -> 그 사람의 가장 최근 정산 취소 (줄이 다시 정산 전으로). 기록·정산은 기록하는 사람마다 따로 (제작자 2026-12-07)
 import { NEED_LOGIN, currentUser, json } from "../../../server/auth";
 import type { Env } from "../../../server/auth";
