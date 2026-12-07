@@ -133,8 +133,8 @@ const hgTime = (sec: number) => {
 };
 /** 헌그 금액 (초 단위, 원 반올림) */
 const hgWon = (sec: number) => Math.round((sec * HG_WON) / 3600);
-/** 남은 시간 글자 (14400 -> '4:00:00') */
-const clockText = (sec: number) => `${Math.floor(sec / 3600)}:${String(Math.floor((sec % 3600) / 60)).padStart(2, "0")}:${String(sec % 60).padStart(2, "0")}`;
+/** 남은 시간 글자 (14400 -> '04:00:00') */
+const clockText = (sec: number) => `${String(Math.floor(sec / 3600)).padStart(2, "0")}:${String(Math.floor((sec % 3600) / 60)).padStart(2, "0")}:${String(sec % 60).padStart(2, "0")}`;
 /** 헌그 메모, 남은 시간을 적었으면 같이 남겨 두어 고칠 때 다시 채운다 */
 const hgMemo = (sec: number, clock?: string | null) =>
   `헌팅그라운드 사냥 ${hgTime(sec)}${clock ? ` · 남은 시간 ${clock}` : ""} · 시간당 ${won(HG_WON)}원으로 정산`;
@@ -186,13 +186,20 @@ function HgPick({
   const [m, setM] = useState(seconds === null ? "0" : String(Math.floor((seconds % 3600) / 60)));
   const [sc, setSc] = useState(seconds === null ? "0" : String(seconds % 60));
   // 헌그 남은 시간 시작 · 끝 (스샷에서 읽은 값, 직접 적어도 된다): 둘 다 맞으면 줄어든 만큼이 시간
-  const [cf, setCf] = useState(from ?? "");
-  const [ct, setCt] = useState(to ?? "");
+  // 사진에서 읽은 '3:59:43' 도 03:59:43 으로
+  const norm = (v?: string | null) => {
+    const x = clockSec(v ?? "");
+    return x === null ? "" : clockText(x);
+  };
+  const [cf, setCf] = useState(norm(from));
+  const [ct, setCt] = useState(norm(to));
+  // 칸은 늘 HH:MM:SS 로 다 적었을 때만 (적는 중의 '04:00' 을 4분으로 읽지 않게)
+  const full = (v: string) => (v.length === 8 ? clockSec(v) : null);
   const putClock = (f: string, t: string) => {
     setCf(f);
     setCt(t);
-    const a = clockSec(f);
-    const b = clockSec(t);
+    const a = full(f);
+    const b = full(t);
     if (a === null || b === null || a <= b) {
       onClock?.(null);
       return;
@@ -208,9 +215,13 @@ function HgPick({
     if (x !== null && y !== null && x > y) onClock?.(`${clockText(x)} → ${clockText(y)}`);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  const clockIn = (v: string) => v.replace(/[^\d:]/g, "").slice(0, 8);
-  const cfs = clockSec(cf);
-  const cts = clockSec(ct);
+  // 숫자만 받아 'HH:MM:SS' 로 (040000 -> 04:00:00, 적는 중에는 04:0 처럼, 제작자 2026-12-07 '입력 형식 강제')
+  const clockIn = (v: string) => {
+    const d = v.replace(/\D/g, "").slice(0, 6);
+    return [d.slice(0, 2), d.slice(2, 4), d.slice(4, 6)].filter(Boolean).join(":");
+  };
+  const cfs = full(cf);
+  const cts = full(ct);
   const put = (hs: string, ms: string, ss: string) => {
     setH(hs);
     setM(ms);
@@ -244,10 +255,10 @@ function HgPick({
       {seconds !== null && (
         <div className="dy-hg-clock">
           <em>남은 시간</em>
-          <input className="mk-input" inputMode="numeric" placeholder="03:59:43" value={cf} onChange={(e) => putClock(clockIn(e.target.value), ct)} />
+          <input className="mk-input" inputMode="numeric" placeholder="04:00:00" value={cf} onChange={(e) => putClock(clockIn(e.target.value), ct)} />
           <em>→</em>
           <input className="mk-input" inputMode="numeric" placeholder="03:49:18" value={ct} onChange={(e) => putClock(cf, clockIn(e.target.value))} />
-          {cf && ct && (cfs === null || cts === null || cfs <= cts) && <small className="dy-warn">시작이 끝보다 커야 해요</small>}
+          {cf && ct && cf.length === 8 && ct.length === 8 && (cfs === null || cts === null || cfs <= cts) && <small className="dy-warn">시작이 끝보다 커야 해요</small>}
           {!!cf !== !!ct && <small className="dy-warn">{cf ? "끝" : "시작"} 시간도 적어 주세요</small>}
         </div>
       )}
