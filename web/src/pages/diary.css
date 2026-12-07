@@ -152,3 +152,4 @@
 .dy-whopick em { font-style: normal; font-size: 12px; color: var(--muted); margin-right: 2px; }
 .dy-gap.dy-gap-other span:first-child { color: #ffb347; }
 .dy-overlap { margin: 0 6px 4px; padding: 3px 6px; font-size: 11px; color: #ff8a80; border: 1px solid rgba(255, 107, 107, 0.6); background: rgba(255, 107, 107, 0.08); }
+.dy-hgread { margin: -2px 0 6px; font-size: 11px; color: #8fd3ff; }

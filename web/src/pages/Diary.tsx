@@ -594,7 +594,14 @@ interface Shot {
   at: number;
   read: "wait" | "ok" | "fail";
   v: Side;
+  /** 헌팅그라운드 남은 시간 'HH:MM:SS' (체력바 오른쪽 시계 칸, 헌그 화면에만) */
+  hg?: string | null;
 }
+/** 'HH:MM:SS' -> 초 */
+const secOf = (t?: string | null) => {
+  const m = t ? /^(\d{1,2}):(\d{2}):(\d{2})$/.exec(t) : null;
+  return m ? Number(m[1]) * 3600 + Number(m[2]) * 60 + Number(m[3]) : null;
+};
 const WAITING: Shot = { blob: null, url: "", at: 0, read: "wait", v: sideOf(null, null, null) };
 
 /** 스샷을 긴 변 1200px 로 줄인다 (WebP, 못 쓰는 브라우저는 JPEG). 경험치 글자가 읽히는 크기 */
@@ -643,6 +650,7 @@ function NewRun({
 }) {
   const [shots, setShots] = useState<(Shot | null)[]>([null, null]);
   const [hg, setHg] = useState<number | null>(null);
+  const [hgKey, setHgKey] = useState(0);
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
   const both = useRef<HTMLInputElement>(null);
@@ -657,10 +665,10 @@ function NewRun({
     urls.current.push(url);
     const p: Shot = { blob, url, at: file.lastModified || Date.now(), read: "wait", v: sideOf(null, null, null) };
     try {
-      const r = await api<{ level: number | null; exp: number | null; time: string | null }>("/api/diary/read", "POST", {
+      const r = await api<{ level: number | null; exp: number | null; time: string | null; hg?: string | null }>("/api/diary/read", "POST", {
         image: { type: blob.type, data: await toB64(blob) },
       });
-      return { ...p, read: r.level !== null && r.exp !== null ? "ok" : "fail", v: sideOf(r.level, r.exp, r.time) };
+      return { ...p, read: r.level !== null && r.exp !== null ? "ok" : "fail", v: sideOf(r.level, r.exp, r.time), hg: r.hg ?? null };
     } catch {
       return { ...p, read: "fail" };
     }
@@ -744,6 +752,15 @@ function NewRun({
   };
 
   const [a, b] = shots;
+  // 헌그 남은 시간이 두 사진에 다 보이면 줄어든 만큼이 한 시간 (제작자 2026-12-07 '체력바 우측 전용 시간으로 몇 분 했는지', 손으로 고쳐도 된다)
+  const hgFrom = secOf(a?.hg);
+  const hgTo = secOf(b?.hg);
+  const hgRead = hgFrom !== null && hgTo !== null && hgFrom > hgTo ? hgFrom - hgTo : null;
+  useEffect(() => {
+    if (hgRead === null) return;
+    setHg(Math.max(1, Math.round(hgRead / 60)));
+    setHgKey((k) => k + 1);
+  }, [hgRead]);
   const base = a && b ? spanOf(a.v, b.v) : null;
   const span = base && hg !== null && hg > 0 ? { ...base, fixed: hgWon(hg) } : base;
   const ready = !!(a?.blob && b?.blob && a.read !== "wait" && b.read !== "wait" && span && (hg === null || hg > 0));
@@ -845,7 +862,12 @@ function NewRun({
               </button>
             )}
           </div>
-          <HgPick minutes={hg} set={setHg} />
+          <HgPick key={hgKey} minutes={hg} set={setHg} />
+          {hgRead !== null && (
+            <p className="dy-hgread">
+              헌그 남은 시간 {a?.hg} → {b?.hg} · {Math.floor(hgRead / 60)}분 {hgRead % 60}초
+            </p>
+          )}
           <Preview span={span} rates={rates} />
         </>
       )}
