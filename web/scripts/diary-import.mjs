@@ -92,9 +92,9 @@ if (existsSync(LIST)) {
       run("--file", file);
       continue;
     }
-    // 메모 줄: { key, memo_day, memo_lv, memo_exp, memo, rate? } (그 날 그 시작 경험치의 기록에 한 줄 메모, rate 가 있으면 그 줄만 1%당 원도: 헌그처럼 시간당 고정)
+    // 메모 줄: { key, memo_day, memo_lv, memo_exp, memo, rate? } (그 날 그 시작 경험치의 기록에 한 줄 메모, rate 가 있으면 그 줄만 1%당 원도: 헌그처럼 시간당 고정, fixed 가 있으면 그 금액(원)으로. 정산 전 줄만)
     if (r.memo_day) {
-      const sql = `UPDATE diary_runs SET memo = ${q(r.memo ?? "")}${Number(r.rate) > 0 ? `, rate = ${n(r.rate)}, updated_at = ${Date.now()}` : ""} WHERE day = ${q(r.memo_day)} AND lv_from = ${n(r.memo_lv)} AND ABS(exp_from - ${n(r.memo_exp)}) < 0.0005;\nINSERT OR REPLACE INTO setup (key, done_at) VALUES (${q(key)}, ${Date.now()});`;
+      const sql = `UPDATE diary_runs SET memo = ${q(r.memo ?? "")}${Number(r.rate) > 0 ? `, rate = ${n(r.rate)}, updated_at = ${Date.now()}` : ""}${Number(r.fixed) > 0 ? `, fixed = ${n(r.fixed)}, rate = NULL, updated_at = ${Date.now()}` : ""} WHERE settle_id IS NULL AND day = ${q(r.memo_day)} AND lv_from = ${n(r.memo_lv)} AND ABS(exp_from - ${n(r.memo_exp)}) < 0.0005;\nINSERT OR REPLACE INTO setup (key, done_at) VALUES (${q(key)}, ${Date.now()});`;
       const file = join(dir, key + ".sql");
       writeFileSync(file, sql);
       run("--file", file);
