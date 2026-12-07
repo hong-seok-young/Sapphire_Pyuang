@@ -131,3 +131,17 @@ export function workerOf(env: Env, me: User, who: unknown): string {
   const mine = personOf(env, me);
   return mine && list.includes(mine) ? mine : (list[0] ?? me.id);
 }
+
+/** 기록 둘 사이 빈 구간을 다른 사람 기록과 본주 구간으로 나눈다 (위치 = 레벨 x 100 + 경험치). who 가 null 이면 본주 */
+export function fillGap(from: number, to: number, others: { who: string; from: number; to: number }[]) {
+  const out: { who: string | null; from: number; to: number }[] = [];
+  let at = from;
+  for (const o of [...others].sort((a, b) => a.from - b.from)) {
+    if (o.to <= at + 0.0005 || o.from >= to - 0.0005) continue;
+    if (o.from > at + 0.0005) out.push({ who: null, from: at, to: o.from });
+    out.push({ who: o.who, from: Math.max(o.from, at), to: Math.min(o.to, to) });
+    at = Math.max(at, o.to);
+  }
+  if (to > at + 0.0005) out.push({ who: null, from: at, to });
+  return out;
+}
