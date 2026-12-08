@@ -29,10 +29,11 @@ import { JOBS, JOB_NAME, errorText } from "../auth";
 import type { Job, Me } from "../auth";
 import type { Wiki } from "../types";
 import { FitLine, Loading, NewTag, NewsDot, PicImg, ThingDot, TopBar } from "../ui";
-import { markThingSeen, newsSide, thingNew, useNews, useOrphanSeen } from "../news";
+import { markThingSeen, thingNew, useNews, useOrphanSeen } from "../news";
 import {
   STATUS_NAME,
   MAX_WEEKS,
+  isEtc,
   jobsOf,
   jobsText,
   wikiJobs,
@@ -110,13 +111,15 @@ export function RentalPage({
 }) {
   const [raw, setData] = useState<RentData | null>(null);
   const [error, setError] = useState("");
-  const [job, setJob] = useEntryState<Job>("job", me.job ?? "warrior");
+  // 직업 칸 넷과 무도가 오른쪽 '기타'(방어구·장신구·펫, 제작자 2026-12-08)
+  const [job, setJob] = useEntryState<Job | "etc">("job", me.job ?? "warrior");
+  const book = useBook();
   // 튜토리얼 동안은 보는 직업 칸 맨 앞에 예시 무기 (src/sample.ts). 실제 자료(raw)는 그대로
   const sample = useSample();
   const data = useMemo(
     () =>
       raw && sample
-        ? { ...raw, items: [sampleRentItem(wiki, job), ...raw.items] }
+        ? { ...raw, items: [sampleRentItem(wiki, job === "etc" ? "warrior" : job), ...raw.items] }
         : raw,
     [raw, sample, wiki, job],
   );
@@ -205,7 +208,13 @@ export function RentalPage({
   const appsDot = waitCount + openApps.reduce((n, a) => n + thingNew(`rapp:${a.id}`), 0);
   const backDot = backAsked + lent.reduce((n, i) => n + thingNew(`rback:${i.id}`), 0);
   // 공용이거나 여러 직업인 물건은 그 직업 칸마다 보인다
-  const ofJob = data.items.filter((i) => jobsOf(i.job).includes(job));
+  // 무기가 아닌 것(방어구·장신구·펫)은 직업 칸이 아니라 '기타' 칸에만
+  // 튜토리얼 예시 무기는 보는 칸 맨 앞에 (src/sample.ts)
+  const etcOf = (i: RentItem) => isEtc(wiki, book, i.weapon);
+  const inTab = (i: RentItem, t: Job | "etc") =>
+    isSample(i.id) || (t === "etc" ? etcOf(i) : !etcOf(i) && jobsOf(i.job).includes(t));
+  const ofJob = data.items.filter((i) => inTab(i, job));
+  const tabDot = (t: Job | "etc") => data.items.filter((i) => inTab(i, t)).reduce((n, i) => n + thingNew(`rent:${i.id}`), 0);
   // 레벨별로 쭉 (같은 레벨 안에서는 무기, 강화, 기한 순서)
   const levels = [...new Set(ofJob.map((i) => levelOf(wiki, i)))].sort(
     (a, b) => a - b,
@@ -372,7 +381,7 @@ export function RentalPage({
               <p className="rent-muted">빌려 간 무기가 없어요</p>
             ))}
           {panel === "add" && (
-            <AddFromDonation wiki={wiki} data={data} job={job} onDone={() => void load()} />
+            <AddFromDonation wiki={wiki} data={data} job={job === "etc" ? (me.job ?? "warrior") : job} onDone={() => void load()} />
           )}
           {panel === "mileage" && (
             <DonationPanel wiki={wiki} data={data} onDone={() => void load()} />
@@ -389,15 +398,15 @@ export function RentalPage({
         <>
           {/* 직업 */}
           <nav className="sub-tabs rent-sub">
-            {JOBS.map((j) => (
+            {[...JOBS, "etc" as const].map((j) => (
               <button
                 key={j}
                 className={"sub-tab" + (job === j ? " sub-tab-on" : "")}
                 aria-pressed={job === j}
                 onClick={() => setJob(j)}
               >
-                {JOB_NAME[j]}
-                <NewsDot n={newsSide("rent.list", (s) => jobsOf(s ?? "").includes(j))} />
+                {j === "etc" ? "기타" : JOB_NAME[j]}
+                <NewsDot n={tabDot(j)} />
               </button>
             ))}
           </nav>
@@ -452,6 +461,7 @@ export function RentalPage({
                             <ThingDot k={`rent:${i.id}`} />
                           </span>
                           <span className="rent-op">
+                            {job === "etc" && <b className="rent-jb">{jobsText(i.job)}</b>}
                             {optionParts(i.options)
                               .map(([n, v]) => `${n}${v}`)
                               .join(" ") || i.options}
