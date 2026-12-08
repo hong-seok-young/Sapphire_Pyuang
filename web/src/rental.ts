@@ -242,6 +242,8 @@ export function weaponOf(wiki: Wiki, name: string): Item | undefined {
   const key = name.replace(/\s+/g, "");
   return Object.values(wiki.items).find((it) => it.name.replace(/\s+/g, "") === key);
 }
+/** '+4 이름' 의 이름 뒤 강화. 강화가 없는 물건(장신구·펫)은 이름만 (2026-12-08 방어구·펫 추가) */
+export const plusName = (r: { weapon: string; enhance: number }) => (r.enhance > 0 ? `${r.weapon} +${r.enhance}` : r.weapon);
 /** 위키의 레벨제한 (없으면 목록에 적힌 레벨) */
 export function levelOf(wiki: Wiki, r: { weapon: string; level: number }): number {
   const lv = Number(weaponOf(wiki, r.weapon)?.equip?.[0]?.info?.["레벨제한"]);

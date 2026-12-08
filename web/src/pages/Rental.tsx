@@ -57,6 +57,7 @@ import {
   optionParts,
   optionShort,
   normalizeOptions,
+  plusName,
   removeRent,
   requestReturn,
   returnRent,
@@ -444,7 +445,7 @@ export function RentalPage({
                           <Slot wiki={wiki} item={i} />
                           <span className="rent-nm">
                             {i.weapon}
-                            <em>+{i.enhance}</em>
+                            {i.enhance > 0 && <em>+{i.enhance}</em>}
                             {isSample(i.id) && (
                               <i className="sample-tag">예시</i>
                             )}
@@ -557,11 +558,13 @@ function ItemPopup({
   onClose: () => void;
   onDone: () => void;
 }) {
+  const book = useBook();
   const [editing, setEditing] = useState(false);
   // 폰 뒤로 가기로 정보창만 닫는다 (안의 '정보 수정' 칸이 열려 있으면 그것부터, backClose.ts)
   useBackClose(true, onClose);
   useBackClose(editing, () => setEditing(false));
   const it = weaponOf(wiki, item.weapon);
+  const pic = it?.icon ?? itemPic(wiki, book, item.weapon);
   const facts = itemFacts(it);
   const values = optionFull(item.options);
   const holding = !!item.renter && data.mine.includes(item.renter);
@@ -575,13 +578,13 @@ function ItemPopup({
       <div
         className="rent-pop"
         role="dialog"
-        aria-label={`${item.weapon} +${item.enhance}`}
+        aria-label={plusName(item)}
       >
         <div className="mk-tip">
           <b className="mk-tip-name rent-pop-name">
-            {it?.icon && <PicImg pic={it.icon} fit={22} />}
+            {pic && <PicImg pic={pic} fit={22} />}
             <span>
-              {item.weapon} <em>+{item.enhance}</em>
+              {item.weapon} {item.enhance > 0 && <em>+{item.enhance}</em>}
             </span>
           </b>
           <p className="mk-tip-lv">요구 레벨 {levelOf(wiki, item)}</p>
@@ -774,7 +777,7 @@ function Cart({
           {picked.map((i) => (
             <p key={i.id} className="rent-cart-line">
               <b>
-                {i.weapon} +{i.enhance}
+                {plusName(i)}
               </b>{" "}
               <span>
                 {i.term === "none" ? "무기한" : termName(i.term)} · 💎{i.price}{" "}
@@ -985,7 +988,7 @@ function ReqLine({
           {/* 확인 전 신청은 'N' (운영 > 장비대여 단추 배지가 이 줄까지 따라온다, 수락·거절하면 사라진다) */}
           {manage && r.status === "wait" && <NewTag on />}
           {r.weapon ?? "내려간 무기"}{" "}
-          {r.enhance !== null ? `+${r.enhance}` : ""}
+          {r.enhance ? `+${r.enhance}` : ""}
           <small>
             {r.term
               ? r.term === "none"
@@ -1994,7 +1997,7 @@ function HeldLine({
     <div className="rent-held" onClick={() => markThingSeen(`mheld:${i.id}`)}>
       <div className="rent-me-line">
         <span>
-          {i.weapon} +{i.enhance} <small className="rent-muted">대여 중</small>
+          {plusName(i)} <small className="rent-muted">대여 중</small>
           <ThingDot k={`mheld:${i.id}`} />
           {i.deposit && (i.deposit.dia > 0 || i.deposit.gold > 0) && (
             <small className="rent-muted">
@@ -2140,7 +2143,7 @@ function ReturnRow({
         <Slot wiki={wiki} item={item} />
         <span className="rent-nm">
           {item.weapon}
-          <em>+{item.enhance}</em>
+          {item.enhance > 0 && <em>+{item.enhance}</em>}
           <ThingDot k={`rback:${item.id}`} />
         </span>
         {/* 빌린 사람과 단추는 한 묶음: 폰 폭에서 자리가 모자라면 묶음째 다음 줄 오른쪽으로 (제작자 2026-11-02: 화면 폭을 넘었다) */}
@@ -2303,7 +2306,7 @@ function DonationPanel({
                       {items.map((i) => (
                         <span key={i.id} className="rent-don-item">
                           <Slot wiki={wiki} item={i} />
-                          {i.weapon} +{i.enhance}
+                          {plusName(i)}
                         </span>
                       ))}
                     </p>
@@ -2668,7 +2671,7 @@ function RentLog({ wiki }: { wiki: Wiki }) {
               {r.weapon && <Slot wiki={wiki} item={{ weapon: r.weapon }} />}
             </span>
             <FitLine
-              text={`${r.weapon ?? "지운 물건"}${r.enhance !== null ? ` +${r.enhance}` : ""}`}
+              text={`${r.weapon ?? "지운 물건"}${r.enhance ? ` +${r.enhance}` : ""}`}
               wrap={false}
             />
             <span className="rent-log-whoc">

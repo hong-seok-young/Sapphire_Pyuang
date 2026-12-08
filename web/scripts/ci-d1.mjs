@@ -537,6 +537,41 @@ if (!queryFirst("SELECT 1 AS ok FROM setup WHERE key = 'dex_done_bone_20261125'"
   }
 }
 
+// 장비대여 방어구·악세·펫 추가 (제작자 2026-12-08 '대여목록에 추가 ㄱㄱㄱ', '이름도 공식이름 맞는 걸로'): 비공개 자료 길드/장비대여/추가_20261208.json 의 rows
+// (담당자 카톡 메모를 DB 공식 이름으로 고친 것)를 rental_items 에 넣는다. 같은 물건(이름·옵션·강·기부자)이 이미 있으면 그 수만큼 건너뛴다.
+// 빌려 간 줄은 대여 기록(rental_requests, done)도 남긴다. 한 번만 (setup 'rental_add_20261208'). 실행 기록에는 개수만
+if (!queryFirst("SELECT 1 AS ok FROM setup WHERE key = 'rental_add_20261208'")?.ok) {
+  const file = "../자료/길드/장비대여/추가_20261208.json";
+  if (existsSync(file)) {
+    const q = (s) => (s === null || s === undefined ? "NULL" : typeof s === "number" ? String(s) : "'" + String(s).replace(/'/g, "''") + "'");
+    const rows = JSON.parse(readFileSync(file, "utf8")).rows;
+    const now = Date.now();
+    const sql = [];
+    const seen = new Map();
+    let added = 0;
+    for (const r of rows) {
+      const key = [r.weapon, r.options, r.enhance, r.donor].join("|");
+      const n = (seen.get(key) ?? 0) + 1;
+      seen.set(key, n);
+      const have = Number(
+        queryFirst(`SELECT COUNT(*) AS n FROM rental_items WHERE status != 'gone' AND weapon = ${q(r.weapon)} AND options = ${q(r.options)} AND enhance = ${r.enhance} AND donor IS ${q(r.donor)}`)?.n ?? 0,
+      );
+      if (have >= n) continue;
+      const at = r.renter ? Date.parse(`${r.rented}T12:00:00+09:00`) : null;
+      sql.push(
+        "INSERT INTO rental_items (job, level, weapon, options, enhance, term, price, donor, renter, rented_at, due_at, note, status, created_at, updated_at, updated_by) VALUES (" +
+          [q(r.job), r.level, q(r.weapon), q(r.options), r.enhance, q(r.term), r.price, q(r.donor), q(r.renter ?? null), q(at), "NULL", q(r.note ?? null), "'open'", now, now, "'카톡 목록 추가'"].join(", ") +
+          ");",
+      );
+      if (r.renter) sql.push(`INSERT INTO rental_requests (item_id, user_id, use_dia, status, created_at, done_at, done_by) VALUES (last_insert_rowid(), ${q(r.renter)}, 0, 'done', ${at}, ${at}, '카톡 목록 추가');`);
+      added++;
+    }
+    sql.push(`INSERT OR REPLACE INTO setup (key, done_at) VALUES ('rental_add_20261208', ${now});`);
+    runSql(sql);
+    console.log(`장비대여 물건 ${added}개를 더했어요`);
+  }
+}
+
 const count = Number(queryFirst("SELECT COUNT(*) AS n FROM users")?.n ?? 0);
 if (count > 0) {
   console.log(`계정 ${count}개`);

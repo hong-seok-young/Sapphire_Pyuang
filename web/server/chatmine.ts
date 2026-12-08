@@ -204,11 +204,11 @@ export async function mineExtras(
                 const due = h.rented_at && days ? h.rented_at + days * DAY : null;
                 const dia = h.use_dia ?? 0;
                 const gold = h.gold ?? (h.price - dia) * DIA_GOLD;
-                return `${h.weapon} +${h.enhance}${h.renter !== me.id ? `(${h.renter})` : ""} ${due ? `기한 ${md(due)}${h.queue ? `, 대기 ${h.queue}명이라 기한에 반납` : ", 대기 없음"}` : "기한 없음"} 보증금 ${[dia ? `💎${dia}` : "", gold ? `골드 ${manText(gold)}` : ""].filter(Boolean).join(" + ") || "없음"}`;
+                return `${h.weapon}${h.enhance > 0 ? ` +${h.enhance}` : ""}${h.renter !== me.id ? `(${h.renter})` : ""} ${due ? `기한 ${md(due)}${h.queue ? `, 대기 ${h.queue}명이라 기한에 반납` : ", 대기 없음"}` : "기한 없음"} 보증금 ${[dia ? `💎${dia}` : "", gold ? `골드 ${manText(gold)}` : ""].filter(Boolean).join(" + ") || "없음"}`;
               })
               .join(", ")}`
           : "") +
-        (myReqs.length ? ` · 신청 ${myReqs.map((r) => `${r.weapon} +${r.enhance} ${REQ_STATUS[r.status] ?? r.status}`).join(", ")}` : ""),
+        (myReqs.length ? ` · 신청 ${myReqs.map((r) => `${r.weapon}${r.enhance > 0 ? ` +${r.enhance}` : ""} ${REQ_STATUS[r.status] ?? r.status}`).join(", ")}` : ""),
     );
     if (full || ASK_MORE.doNow.test(q)) parts.push(await rentalSection(env, me, manager, mentioned, ledgerR.results as LedgerRow[]));
   }
@@ -253,7 +253,7 @@ async function rentalSection(env: Env, me: User, manager: boolean, mentioned: st
     const due = i.renter && i.rented_at && days ? i.rented_at + days * DAY : null;
     const q = line.get(i.id) ?? [];
     return (
-      `#${i.id} ${jobsText(i.job)} Lv.${i.level} ${i.weapon} +${i.enhance}${i.options ? ` ${i.options}` : ""} · ${termName(i.term)} · 보증금 💎${i.price}(${manText(i.price * DIA_GOLD)} 골드)` +
+      `#${i.id} ${jobsText(i.job)} Lv.${i.level} ${i.weapon}${i.enhance > 0 ? ` +${i.enhance}` : ""}${i.options ? ` ${i.options}` : ""} · ${termName(i.term)} · 보증금 💎${i.price}(${manText(i.price * DIA_GOLD)} 골드)` +
       `${i.renter ? ` · 대여 중 ${i.renter}${due ? ` ${md(due)}까지` : ""}` : ""}${q.length ? ` · 대기 ${q.length}명${manager ? ` (${q.map((x) => `${x.user_id} ${REQ_STATUS[x.status]}`).join(", ")})` : ""}` : ""}` +
       `${i.donor ? ` · 기부 ${i.donor}` : ""}${i.note ? ` · "${oneLine(i.note)}"` : ""}`
     );
