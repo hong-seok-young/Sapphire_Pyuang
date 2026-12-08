@@ -214,7 +214,6 @@ export function RentalPage({
   const inTab = (i: RentItem, t: Job | "etc") =>
     isSample(i.id) || (t === "etc" ? etcOf(i) : !etcOf(i) && jobsOf(i.job).includes(t));
   const ofJob = data.items.filter((i) => inTab(i, job));
-  const tabDot = (t: Job | "etc") => data.items.filter((i) => inTab(i, t)).reduce((n, i) => n + thingNew(`rent:${i.id}`), 0);
   // 레벨별로 쭉 (같은 레벨 안에서는 무기, 강화, 기한 순서)
   const levels = [...new Set(ofJob.map((i) => levelOf(wiki, i)))].sort(
     (a, b) => a - b,
@@ -406,7 +405,6 @@ export function RentalPage({
                 onClick={() => setJob(j)}
               >
                 {j === "etc" ? "기타" : JOB_NAME[j]}
-                <NewsDot n={tabDot(j)} />
               </button>
             ))}
           </nav>
@@ -458,7 +456,6 @@ export function RentalPage({
                             {isSample(i.id) && (
                               <i className="sample-tag">예시</i>
                             )}
-                            <ThingDot k={`rent:${i.id}`} />
                           </span>
                           <span className="rent-op">
                             {job === "etc" && <b className="rent-jb">{jobsText(i.job)}</b>}
