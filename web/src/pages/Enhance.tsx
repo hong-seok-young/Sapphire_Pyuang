@@ -15,7 +15,7 @@ import { useEntryState } from "../router";
 import { Fragment, useCallback, useLayoutEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import type { Me } from "../auth";
-import { loadEnhance, useAsync } from "../data";
+import { itemPic, loadEnhance, useAsync } from "../data";
 import type { Enhance, EnhanceWeapon } from "../data";
 import type { Wiki } from "../types";
 import { FitLine, FlowLine, Loading, PicImg, TopBar } from "../ui";
@@ -23,6 +23,8 @@ import { useSample } from "../tutorialState";
 
 const KNUM: Record<string, number> = { 일: 1, 이: 2, 삼: 3, 사: 4, 오: 5, 육: 6, 칠: 7, 팔: 8, 구: 9, 십: 10 };
 const key = (s: string) => s.replace(/\s+/g, "");
+/** 무기 그림: 엑셀 이름과 DB 이름의 띄어쓰기가 달라도 ("침묵의홀" = "침묵의 홀") */
+const wikiPic = (wiki: Wiki, name: string) => itemPic(wiki, null, name) ?? null;
 /** 톡방 줄임말의 한 글자 (닼 = 다크, 롭 = 로브) */
 const squeeze = (s: string) => s.replace(/닼/g, "다크").replace(/롭/g, "로브");
 export const JOB_OF: Record<string, string> = { warrior: "전사", ranger: "레인저", mage: "마법사", monk: "무도가" };
@@ -148,7 +150,7 @@ export function WeaponCard({ d, wiki, side, hint, pick, onPick, open, onOpen }: 
   const next = at >= 0 && at < mine.length - 1 ? mine[at + 1] : null;
   const choose = (w: EnhanceWeapon) => set(w, Math.min(pick.plus, maxPlus(d, w)));
   // 엑셀 이름은 띄어 쓴 것이 있다 ('오염된 순수'): 위키 그림은 띄어쓰기를 뺀 이름으로도 찾는다
-  const pic = pick.w ? (wiki.items[pick.w.name] ?? wiki.items[key(pick.w.name)])?.icon : null;
+  const pic = pick.w ? wikiPic(wiki, pick.w.name) : null;
   const top = pick.w ? maxPlus(d, pick.w) : 0;
   const cur = pick.w ? damage(d, pick.w, pick.plus) : null;
   return (
@@ -368,7 +370,7 @@ function Similar({ d, wiki, a, b, onPick }: { d: Enhance; wiki: Wiki; a: Pick; b
       </div>
       <div className="enh-sim-list" ref={box}>
         {rows.map((r) => {
-          const pic = (wiki.items[r.w.name] ?? wiki.items[key(r.w.name)])?.icon;
+          const pic = wikiPic(wiki, r.w.name);
           const p = pct(base, r.avg);
           const on = !r.me && b.w?.name === r.w.name && b.plus === r.plus;
           return (
@@ -496,7 +498,7 @@ function PowerChart({ d, wiki, job, a, b, onPick, onBase }: {
   };
   const firstRef = here >= 0 ? here === 0 : base !== null && !pts.some((p) => p.v < base - 1e-9);
   const lastRef = here >= 0 ? here === pts.length - 1 : base !== null && !pts.some((p) => p.v > base + 1e-9);
-  const basePic = a.w ? (wiki.items[a.w.name] ?? wiki.items[key(a.w.name)])?.icon : null;
+  const basePic = a.w ? wikiPic(wiki, a.w.name) : null;
   return (
     <section className="enh-card enh-chart">
       {/* 제목과 기준 줄을 한 줄에 (제작자 2026-11-05 '이것도 한 행으로') */}
@@ -551,7 +553,7 @@ function PowerChart({ d, wiki, job, a, b, onPick, onBase }: {
           const isA = a.w?.name === r.w.name;
           const isB = b.w?.name === r.w.name;
           const shut = open !== r.w.name;
-          const pic = (wiki.items[r.w.name] ?? wiki.items[key(r.w.name)])?.icon;
+          const pic = wikiPic(wiki, r.w.name);
           // 기준선 바로 왼쪽·오른쪽 점 (제작자 2026-11-05 '6 7 사이에 있으면 6은 마이너스 몇, 7은 플러스 몇')
           const li = base === null ? -1 : r.vals.map((v) => v < base - 1e-9).lastIndexOf(true);
           const ri = base === null ? -1 : r.vals.findIndex((v) => v > base + 1e-9);
