@@ -29,10 +29,11 @@ import { JOBS, JOB_NAME, errorText } from "../auth";
 import type { Job, Me } from "../auth";
 import type { Wiki } from "../types";
 import { FitLine, Loading, NewTag, NewsDot, PicImg, ThingDot, TopBar } from "../ui";
-import { markThingSeen, newsSide, thingNew, useNews, useOrphanSeen } from "../news";
+import { markThingSeen, thingNew, useNews, useOrphanSeen } from "../news";
 import {
   STATUS_NAME,
   MAX_WEEKS,
+  isEtc,
   jobsOf,
   jobsText,
   wikiJobs,
@@ -57,6 +58,7 @@ import {
   optionParts,
   optionShort,
   normalizeOptions,
+  plusName,
   removeRent,
   requestReturn,
   returnRent,
@@ -89,6 +91,11 @@ const REASON: Record<LedgerLine["reason"], string> = {
 const MAX_PICK = 30;
 
 /** '11/2 14:05' */
+/** 펫의 죽음의 일격 (물건 메모 '일반펫 · 죽음의일격 19.6' -> '19.6', 제작자 2026-12-09 '펫은 죽격 몇 이렇게 제목 우측에') */
+function deadlyOf(note: string | null | undefined): string | null {
+  return note?.match(/죽음의\s*일격\s*([\d.]+)/)?.[1] ?? null;
+}
+
 function when(ms: number): string {
   const d = new Date(ms + 9 * 3_600_000);
   return `${d.getUTCMonth() + 1}/${d.getUTCDate()} ${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")}`;
@@ -109,13 +116,15 @@ export function RentalPage({
 }) {
   const [raw, setData] = useState<RentData | null>(null);
   const [error, setError] = useState("");
-  const [job, setJob] = useEntryState<Job>("job", me.job ?? "warrior");
+  // 직업 칸 넷과 무도가 오른쪽 '기타'(방어구·장신구·펫, 제작자 2026-12-08)
+  const [job, setJob] = useEntryState<Job | "etc">("job", me.job ?? "warrior");
+  const book = useBook();
   // 튜토리얼 동안은 보는 직업 칸 맨 앞에 예시 무기 (src/sample.ts). 실제 자료(raw)는 그대로
   const sample = useSample();
   const data = useMemo(
     () =>
       raw && sample
-        ? { ...raw, items: [sampleRentItem(wiki, job), ...raw.items] }
+        ? { ...raw, items: [sampleRentItem(wiki, job === "etc" ? "warrior" : job), ...raw.items] }
         : raw,
     [raw, sample, wiki, job],
   );
@@ -204,7 +213,12 @@ export function RentalPage({
   const appsDot = waitCount + openApps.reduce((n, a) => n + thingNew(`rapp:${a.id}`), 0);
   const backDot = backAsked + lent.reduce((n, i) => n + thingNew(`rback:${i.id}`), 0);
   // 공용이거나 여러 직업인 물건은 그 직업 칸마다 보인다
-  const ofJob = data.items.filter((i) => jobsOf(i.job).includes(job));
+  // 무기가 아닌 것(방어구·장신구·펫)은 직업 칸이 아니라 '기타' 칸에만
+  // 튜토리얼 예시 무기는 보는 칸 맨 앞에 (src/sample.ts)
+  const etcOf = (i: RentItem) => isEtc(wiki, book, i.weapon);
+  const inTab = (i: RentItem, t: Job | "etc") =>
+    isSample(i.id) || (t === "etc" ? etcOf(i) : !etcOf(i) && jobsOf(i.job).includes(t));
+  const ofJob = data.items.filter((i) => inTab(i, job));
   // 레벨별로 쭉 (같은 레벨 안에서는 무기, 강화, 기한 순서)
   const levels = [...new Set(ofJob.map((i) => levelOf(wiki, i)))].sort(
     (a, b) => a - b,
@@ -371,7 +385,7 @@ export function RentalPage({
               <p className="rent-muted">빌려 간 무기가 없어요</p>
             ))}
           {panel === "add" && (
-            <AddFromDonation wiki={wiki} data={data} job={job} onDone={() => void load()} />
+            <AddFromDonation wiki={wiki} data={data} job={job === "etc" ? (me.job ?? "warrior") : job} onDone={() => void load()} />
           )}
           {panel === "mileage" && (
             <DonationPanel wiki={wiki} data={data} onDone={() => void load()} />
@@ -388,15 +402,14 @@ export function RentalPage({
         <>
           {/* 직업 */}
           <nav className="sub-tabs rent-sub">
-            {JOBS.map((j) => (
+            {[...JOBS, "etc" as const].map((j) => (
               <button
                 key={j}
                 className={"sub-tab" + (job === j ? " sub-tab-on" : "")}
                 aria-pressed={job === j}
                 onClick={() => setJob(j)}
               >
-                {JOB_NAME[j]}
-                <NewsDot n={newsSide("rent.list", (s) => jobsOf(s ?? "").includes(j))} />
+                {j === "etc" ? "기타" : JOB_NAME[j]}
               </button>
             ))}
           </nav>
@@ -444,13 +457,14 @@ export function RentalPage({
                           <Slot wiki={wiki} item={i} />
                           <span className="rent-nm">
                             {i.weapon}
-                            <em>+{i.enhance}</em>
+                            {i.enhance > 0 && <em>+{i.enhance}</em>}
+                            {deadlyOf(i.note) && <small className="rent-dk">죽격 {deadlyOf(i.note)}</small>}
                             {isSample(i.id) && (
                               <i className="sample-tag">예시</i>
                             )}
-                            <ThingDot k={`rent:${i.id}`} />
                           </span>
                           <span className="rent-op">
+                            {job === "etc" && <b className="rent-jb">{jobsText(i.job)}</b>}
                             {optionParts(i.options)
                               .map(([n, v]) => `${n}${v}`)
                               .join(" ") || i.options}
@@ -557,11 +571,13 @@ function ItemPopup({
   onClose: () => void;
   onDone: () => void;
 }) {
+  const book = useBook();
   const [editing, setEditing] = useState(false);
   // 폰 뒤로 가기로 정보창만 닫는다 (안의 '정보 수정' 칸이 열려 있으면 그것부터, backClose.ts)
   useBackClose(true, onClose);
   useBackClose(editing, () => setEditing(false));
   const it = weaponOf(wiki, item.weapon);
+  const pic = it?.icon ?? itemPic(wiki, book, item.weapon);
   const facts = itemFacts(it);
   const values = optionFull(item.options);
   const holding = !!item.renter && data.mine.includes(item.renter);
@@ -575,13 +591,14 @@ function ItemPopup({
       <div
         className="rent-pop"
         role="dialog"
-        aria-label={`${item.weapon} +${item.enhance}`}
+        aria-label={plusName(item)}
       >
         <div className="mk-tip">
           <b className="mk-tip-name rent-pop-name">
-            {it?.icon && <PicImg pic={it.icon} fit={22} />}
+            {pic && <PicImg pic={pic} fit={22} />}
             <span>
-              {item.weapon} <em>+{item.enhance}</em>
+              {item.weapon} {item.enhance > 0 && <em>+{item.enhance}</em>}
+              {deadlyOf(item.note) && <small className="rent-dk">죽격 {deadlyOf(item.note)}</small>}
             </span>
           </b>
           <p className="mk-tip-lv">요구 레벨 {levelOf(wiki, item)}</p>
@@ -774,7 +791,7 @@ function Cart({
           {picked.map((i) => (
             <p key={i.id} className="rent-cart-line">
               <b>
-                {i.weapon} +{i.enhance}
+                {plusName(i)}
               </b>{" "}
               <span>
                 {i.term === "none" ? "무기한" : termName(i.term)} · 💎{i.price}{" "}
@@ -985,7 +1002,7 @@ function ReqLine({
           {/* 확인 전 신청은 'N' (운영 > 장비대여 단추 배지가 이 줄까지 따라온다, 수락·거절하면 사라진다) */}
           {manage && r.status === "wait" && <NewTag on />}
           {r.weapon ?? "내려간 무기"}{" "}
-          {r.enhance !== null ? `+${r.enhance}` : ""}
+          {r.enhance ? `+${r.enhance}` : ""}
           <small>
             {r.term
               ? r.term === "none"
@@ -1994,7 +2011,7 @@ function HeldLine({
     <div className="rent-held" onClick={() => markThingSeen(`mheld:${i.id}`)}>
       <div className="rent-me-line">
         <span>
-          {i.weapon} +{i.enhance} <small className="rent-muted">대여 중</small>
+          {plusName(i)} <small className="rent-muted">대여 중</small>
           <ThingDot k={`mheld:${i.id}`} />
           {i.deposit && (i.deposit.dia > 0 || i.deposit.gold > 0) && (
             <small className="rent-muted">
@@ -2140,7 +2157,7 @@ function ReturnRow({
         <Slot wiki={wiki} item={item} />
         <span className="rent-nm">
           {item.weapon}
-          <em>+{item.enhance}</em>
+          {item.enhance > 0 && <em>+{item.enhance}</em>}
           <ThingDot k={`rback:${item.id}`} />
         </span>
         {/* 빌린 사람과 단추는 한 묶음: 폰 폭에서 자리가 모자라면 묶음째 다음 줄 오른쪽으로 (제작자 2026-11-02: 화면 폭을 넘었다) */}
@@ -2303,7 +2320,7 @@ function DonationPanel({
                       {items.map((i) => (
                         <span key={i.id} className="rent-don-item">
                           <Slot wiki={wiki} item={i} />
-                          {i.weapon} +{i.enhance}
+                          {plusName(i)}
                         </span>
                       ))}
                     </p>
@@ -2668,7 +2685,7 @@ function RentLog({ wiki }: { wiki: Wiki }) {
               {r.weapon && <Slot wiki={wiki} item={{ weapon: r.weapon }} />}
             </span>
             <FitLine
-              text={`${r.weapon ?? "지운 물건"}${r.enhance !== null ? ` +${r.enhance}` : ""}`}
+              text={`${r.weapon ?? "지운 물건"}${r.enhance ? ` +${r.enhance}` : ""}`}
               wrap={false}
             />
             <span className="rent-log-whoc">

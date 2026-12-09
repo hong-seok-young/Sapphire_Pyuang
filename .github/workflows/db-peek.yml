@@ -45,6 +45,8 @@ jobs:
           # 물건 이름 (제작자 2026-11-12 '아이콘이 비어 있다': 글에 적은 이름이 게임 이름과 달라 그림을 못 찾는 것을 가리려고. 이름·종류만, 사람 이름은 읽지 않는다)
           q market_items "SELECT l.id, l.item, l.category, l.side, l.status, (SELECT COUNT(*) FROM listing_shots s WHERE s.listing_id = l.id) AS shot FROM listings l ORDER BY l.id"
           q rental_weapons "SELECT weapon, COUNT(*) AS n FROM rental_items WHERE status != 'gone' GROUP BY weapon ORDER BY weapon"
+          # 장비대여 물건 (제작자 2026-12-08 담당자 카톡 목록과 견주려고. 사람 이름은 찍지 않고 있는지만)
+          q rental_items "SELECT id, job, level, weapon, options, enhance, term, price, donor IS NOT NULL AS has_donor, renter IS NOT NULL AS rented, status FROM rental_items ORDER BY job, level, id"
           # 도감 계산기 시세 설정 (앱개발자가 앱에서 적은 마법서·스탬프·플래티넘 값, 제작자 2026-11-13 '마법서 가격은 내가 앱에 적어 둔 걸 써')
           q dex_price_set "SELECT * FROM dex_price_set"
           # 홈 배치를 저장해 둔 사람 (제작자 2026-11-18 '자기 배치를 해 둔 사람 아이디 알려줘': 배치 편집·기본 배치를 누를 때만 저장된다)

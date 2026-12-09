@@ -114,7 +114,7 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env, waitUntil
     ),
     ...(rent
       ? [
-          q(`SELECT 'rent:' || id AS k, 'rent.list' AS c, created_at AS t, job AS s FROM rental_items WHERE created_at > ?1 AND status = 'open' AND COALESCE(updated_by, '') NOT IN ${MINE}`, floor("rent.list")),
+          // 장비대여 새 물건은 배지를 달지 않는다 (제작자 2026-12-08 '대여품 추가된건 뱃지 하지말자')
           // 신청함: 나에게 온 장비대여 알림을 신청함 안의 자리마다 (제작자 2026-11-17 '뱃지는 끝까지 추적하듯이 과정마다'). 알림 주소의 &app=·&item=·&mile= 로
           // 'mapp:<신청서>'(신청서 카드), 'mheld:<무기>'(쓰는 무기 줄), 'mmile'(마일리지·장부), 그 밖은 'mrent'(신청함을 열면 본 것)
           q(
@@ -160,7 +160,6 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env, waitUntil
     ),
     ...(rent
       ? [
-          q(`SELECT COUNT(*) AS n FROM rental_items WHERE created_at > ?1 AND status = 'open' AND COALESCE(updated_by, '') NOT IN ${MINE}`, since("rent.list")),
           q(`SELECT COUNT(*) AS n FROM alerts WHERE user_id IN ${MINE} AND kind = 'rent' AND link LIKE '#/rent?v=apps%' AND created_at > ?1`, since("rent.apps")),
         ]
       : []),
@@ -215,7 +214,7 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env, waitUntil
   const imoR = (results[i++].results[0] ?? {}) as Record<string, number | null>;
   for (const k of imoKeys) counts[k] = Number(imoR[k] ?? 0);
   if (rent) {
-    counts["rent.list"] = n(results[i++]);
+    counts["rent.list"] = 0;
     counts["rent.apps"] = n(results[i++]);
   }
   if (manager) {

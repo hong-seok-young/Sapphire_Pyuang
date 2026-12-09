@@ -110,7 +110,7 @@ export interface RentalRow {
 }
 
 /** 알림에 쓰는 이름: '카타나 +7' */
-export const itemLabel = (r: { weapon: string; enhance: number }) => `${r.weapon} +${r.enhance}`;
+export const itemLabel = (r: { weapon: string; enhance: number }) => (r.enhance > 0 ? `${r.weapon} +${r.enhance}` : r.weapon);
 
 /** 그 사람(묶은 캐릭터 모두)의 마일리지 💎. owner: 본캐 아이디 */
 export async function mileageOf(env: Env, owner: string): Promise<number> {

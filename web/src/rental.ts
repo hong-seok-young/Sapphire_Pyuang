@@ -4,6 +4,7 @@ import { api } from "./auth";
 import { JOBS, JOB_NAME } from "./auth";
 import type { Job } from "./auth";
 import type { Item, Wiki } from "./types";
+import { bookOf, type Book } from "./data";
 
 /**
  * 대여 담당 (제작자 2026-11-02 '성민 님 ID 가 멍멍이야'). 서버 server/rental.ts RENT_STAFF, 홈 칸의 '담당자 멍멍'(launcher.ts corner)과 같이 고친다.
@@ -242,6 +243,15 @@ export function weaponOf(wiki: Wiki, name: string): Item | undefined {
   const key = name.replace(/\s+/g, "");
   return Object.values(wiki.items).find((it) => it.name.replace(/\s+/g, "") === key);
 }
+/** 무기가 아닌 물건 (방어구·장신구·펫): 목록의 '기타' 칸 (제작자 2026-12-08 '새로 추가한 것들은 무도가 우측에 기타로').
+ *  위키 장비면 부위가 '… 무기'가 아닌 것, 위키에 없으면 아이템 책의 펫. 모르는 이름은 무기 칸 그대로 */
+export function isEtc(wiki: Wiki, book: Book | null | undefined, name: string): boolean {
+  const slot = weaponOf(wiki, name)?.equip?.[0]?.slot;
+  if (slot) return !slot.endsWith("무기");
+  return bookOf(book, name).some((v) => v.t === "펫");
+}
+/** '+4 이름' 의 이름 뒤 강화. 강화가 없는 물건(장신구·펫)은 이름만 (2026-12-08 방어구·펫 추가) */
+export const plusName = (r: { weapon: string; enhance: number }) => (r.enhance > 0 ? `${r.weapon} +${r.enhance}` : r.weapon);
 /** 위키의 레벨제한 (없으면 목록에 적힌 레벨) */
 export function levelOf(wiki: Wiki, r: { weapon: string; level: number }): number {
   const lv = Number(weaponOf(wiki, r.weapon)?.equip?.[0]?.info?.["레벨제한"]);
