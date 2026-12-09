@@ -91,6 +91,11 @@ const REASON: Record<LedgerLine["reason"], string> = {
 const MAX_PICK = 30;
 
 /** '11/2 14:05' */
+/** 펫의 죽음의 일격 (물건 메모 '일반펫 · 죽음의일격 19.6' -> '19.6', 제작자 2026-12-09 '펫은 죽격 몇 이렇게 제목 우측에') */
+function deadlyOf(note: string | null | undefined): string | null {
+  return note?.match(/죽음의\s*일격\s*([\d.]+)/)?.[1] ?? null;
+}
+
 function when(ms: number): string {
   const d = new Date(ms + 9 * 3_600_000);
   return `${d.getUTCMonth() + 1}/${d.getUTCDate()} ${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")}`;
@@ -453,6 +458,7 @@ export function RentalPage({
                           <span className="rent-nm">
                             {i.weapon}
                             {i.enhance > 0 && <em>+{i.enhance}</em>}
+                            {deadlyOf(i.note) && <small className="rent-dk">죽격 {deadlyOf(i.note)}</small>}
                             {isSample(i.id) && (
                               <i className="sample-tag">예시</i>
                             )}
@@ -592,6 +598,7 @@ function ItemPopup({
             {pic && <PicImg pic={pic} fit={22} />}
             <span>
               {item.weapon} {item.enhance > 0 && <em>+{item.enhance}</em>}
+              {deadlyOf(item.note) && <small className="rent-dk">죽격 {deadlyOf(item.note)}</small>}
             </span>
           </b>
           <p className="mk-tip-lv">요구 레벨 {levelOf(wiki, item)}</p>
