@@ -122,8 +122,8 @@ function valueOf(r: Span, rates: Rate[]): number | null {
   }
   return sum;
 }
-/** 헌팅그라운드 사냥은 시간당 7,000원 (제작자 2026-11-26, 서버 server/diary.ts HG_WON) */
-const HG_WON = 7000;
+/** 헌팅그라운드 사냥은 시간당 7,500원 (제작자 2026-11-26 7,000원, 2026-12-10 7,500원으로. 서버 server/diary.ts HG_WON) */
+const HG_WON = 7500;
 /** 헌그 시간 글자 (625 -> '10분 25초', 초 단위, 제작자 2026-12-07 '헌그 사냥은 초 단위로') */
 const hgTime = (sec: number) => {
   const h = Math.floor(sec / 3600);

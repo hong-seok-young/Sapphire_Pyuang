@@ -53,8 +53,8 @@ export interface Run {
   fixed?: number | null;
 }
 
-/** 헌팅그라운드 사냥은 시간당 이 금액 (제작자 2026-11-26) */
-export const HG_WON = 7000;
+/** 헌팅그라운드 사냥은 시간당 이 금액 (제작자 2026-11-26 7,000원, 2026-12-10 7,500원) */
+export const HG_WON = 7500;
 
 /** 그 레벨의 1%당 원 (모르면 null) */
 export function perPct(rates: Rate[], level: number): number | null {
