@@ -1860,7 +1860,7 @@ export function GrowthShopPage({
         (cur.levelCoins ? (
           <StatusTab data={cur} me={me} />
         ) : (
-          <RaceBoard race={race} me={me} sample={raceSample} now={raceNow} grp={grp} />
+          <RaceBoard race={race} me={me} sample={raceSample} now={raceNow} />
         ))}
       {shown === "mine" && (
         <MineTab

@@ -434,9 +434,7 @@ export function RaceBoard({
   me,
   sample,
   now,
-  grp = 2,
 }: {
-  grp?: Grp;
   race: GcRace;
   me: string;
   sample: boolean;
@@ -530,7 +528,7 @@ export function RaceBoard({
         })}
       </ol>
       {done(race.list) === 0 && race.list.length > 0 && (
-        <p className="gr-foot">{grp === 1 ? "목표를 먼저 찍으면 1위 확정" : "목표 레벨을 먼저 찍으면 1위 확정"}</p>
+        <p className="gr-foot">목표를 먼저 찍으면 1위 확정</p>
       )}
     </div>
   );
@@ -737,7 +735,7 @@ export function TargetsTab({
     setOver((o) => ({ ...o, [id]: target === null ? null : { fromLevel: from, target, toExp, doneAt: had?.doneAt ?? null, rank: had?.rank ?? 0 } }));
     if (target === null) drop(id, false);
     try {
-      await setTarget(grp, id, target, grp === 1 ? toExp : undefined);
+      await setTarget(grp, id, target, toExp);
       onChanged(target === null ? `${id} 목표 뺌` : `${id} 목표 ${goalText(target, toExp)}`);
     } catch (x) {
       setOver((o) => {
@@ -770,7 +768,7 @@ export function TargetsTab({
               key={m.id}
               m={m}
               e={set.get(m.id) ?? null}
-              withExp={grp === 1}
+              up={grp === 1 ? 1 : 2}
               onSave={(t, x) => save(m.id, t, x)}
               onDrop={() => drop(m.id)}
             />
@@ -879,14 +877,14 @@ type TargetEntry = { fromLevel: number; target: number; toExp: number; doneAt: n
 function TargetRow({
   m,
   e,
-  withExp,
+  up,
   onSave,
   onDrop,
 }: {
   m: { id: string; level: number | null };
   e: TargetEntry | null;
-  /** 1군: 목표 경험치 % 칸도 (제작자 2026-11-15 '1군은 너무 고렙이라 목표 경험치까지, 렙업 안 하더라도') */
-  withExp: boolean;
+  /** 처음 권하는 목표 = 지금 레벨 + up. 목표 경험치 % 칸은 1군·2군 모두 (제작자 2026-11-15 '1군은 너무 고렙이라 목표 경험치까지', 2026-12-11 '2군도 1군처럼') */
+  up: number;
   /** 바로 화면에 바꾸고 서버에 보낸다 (실패하면 던진다) */
   onSave: (target: number | null, toExp?: number) => Promise<void>;
   /** 아직 정하지 않은 줄을 목록에서 뺀다 */
@@ -896,10 +894,10 @@ function TargetRow({
   const lv = m.level ?? 1;
   // 목표 레벨만 정한다 (제작자 2026-11-11 '목표 레벨만 설정하면 되지 시작 레벨은 뭐야'): 시작은 정할 때의 레벨·경험치 (달성률 0%)
   const from = e?.fromLevel ?? lv;
-  const [t, setT] = useState(e?.target ?? lv + (withExp ? 1 : 2));
+  const [t, setT] = useState(e?.target ?? lv + up);
   // 목표 경험치 % (글자 그대로 두고 저장할 때 셈한다: 지우는 동안 비울 수 있게)
   const [xs, setXs] = useState(e?.toExp ? String(Math.round(e.toExp / 10) / 100) : "");
-  const x = withExp ? Math.min(99_999, Math.max(0, Math.round((Number(xs) || 0) * 1000))) : 0;
+  const x = Math.min(99_999, Math.max(0, Math.round((Number(xs) || 0) * 1000)));
   const busy = false;
   const [error, setError] = useState("");
   const [ok, setOk] = useState(false);
@@ -921,7 +919,7 @@ function TargetRow({
       <span className="gc-step gr-tg-step">
         <button
           className="pill"
-          disabled={busy || t <= from + (withExp ? 0 : 1)}
+          disabled={busy || t <= from}
           onClick={() => setT((x) => x - 1)}
           aria-label="목표 내리기"
         >
@@ -939,19 +937,17 @@ function TargetRow({
           +
         </button>
       </span>
-      {withExp && (
-        <span className="gr-tg-exp">
-          <input
-            className="mk-input"
-            inputMode="decimal"
-            value={xs}
-            placeholder="0"
-            onChange={(ev) => setXs(ev.target.value.replace(/[^\d.]/g, "").slice(0, 6))}
-            aria-label="목표 경험치 %"
-          />
-          %
-        </span>
-      )}
+      <span className="gr-tg-exp">
+        <input
+          className="mk-input"
+          inputMode="decimal"
+          value={xs}
+          placeholder="0"
+          onChange={(ev) => setXs(ev.target.value.replace(/[^\d.]/g, "").slice(0, 6))}
+          aria-label="목표 경험치 %"
+        />
+        %
+      </span>
       {dirty ? (
         <button
           className="pill gc-mini gc-done-btn"
