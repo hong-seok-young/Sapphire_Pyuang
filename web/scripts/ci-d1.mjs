@@ -12,7 +12,7 @@
 import { execFileSync } from "node:child_process";
 import { createHash, pbkdf2Sync, randomBytes } from "node:crypto";
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { CONTROL_CARD_KEY, CONTROL_KEY, CONTROL_UNLOCK_KEY, controlCardSql, controlNoticeSql, controlUnlockSql } from "./controlNotice.mjs";
+import { CONTROL_CARD_KEY, CONTROL_KEY, CONTROL_RELOCK_KEY, controlCardSql, controlNoticeSql, controlRelockSql } from "./controlNotice.mjs";
 
 const DB = "sapphire-accounts";
 const DEVELOPER = "퓨앙";
@@ -1162,10 +1162,14 @@ if (!queryFirst("SELECT 1 AS done FROM setup WHERE key = 'sim_split_20261104'"))
       console.log("통제 리스트 공지의 제목·본문을 바꿨어요");
     }
   }
-  // 침식된 서약자·라피스 통제 해제 (제작자 2026-12-13): 본문 한 줄, 예전 표 그림 첨부 뺌
-  if (!queryFirst(`SELECT 1 AS x FROM setup WHERE key = '${CONTROL_UNLOCK_KEY}'`)) {
-    runSql(controlUnlockSql(Date.now()));
-    console.log("통제 리스트 공지: 서약자·라피스 해제 반영");
+  // 침식된 서약자·라피스 통제 해제(2026-12-13 control_unlock_20261213)를 같은 날 되돌림 ('다시 통제래 원복해줘'): 본문을 처음대로, 원본 표 그림 다시 첨부
+  if (!queryFirst(`SELECT 1 AS x FROM setup WHERE key = '${CONTROL_RELOCK_KEY}'`)) {
+    const lines = controlRelockSql("../자료", Date.now());
+    if (lines) {
+      runSql(lines);
+      const f = queryFirst(`SELECT COUNT(*) AS n, MAX(length(data)) AS b FROM board_files WHERE name = '시리온_통제_리스트.webp'`);
+      console.log(`통제 리스트 공지: 서약자·라피스 다시 통제 (그림 ${f?.n ?? 0}장 ${f?.b ?? 0}바이트)`);
+    }
   }
 }
 

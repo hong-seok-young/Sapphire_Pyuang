@@ -19,18 +19,39 @@ export const CONTROL_CARD_KEY = "control_notice_card2_20261110";
  * 제작자 2026-11-10 '그림 저대로 올리는 것도 좋지만 앱 스타일대로 이쁘게', '이미지도 우리 DB 에서 써도 돼'. 아래 첨부 그림은 원본 표 */
 // 제작자 2026-11-10 '우리 길드는 중립이에요 ~ 이 문장 빼 버려', '아래 통제 리스트를 숙지하시기 바란다고만 해'
 export function controlBody() {
-  return ["아래 통제 리스트를 숙지하시기 바랍니다.", "", "[[통제 리스트]]", "", "· 12/13 모르포시즈 금서고 침식된 서약자 · 라피스 통제 해제"].join("\n");
+  return ["아래 통제 리스트를 숙지하시기 바랍니다.", "", "[[통제 리스트]]"].join("\n");
 }
 
-export const CONTROL_UNLOCK_KEY = "control_unlock_20261213";
+const POST = `(SELECT MAX(id) FROM board_posts WHERE cat = 'notice' AND title = ${q(CONTROL_TITLE)} AND author = ${q(CONTROL_AUTHOR)})`;
+const PIC_NAME = "시리온_통제_리스트.webp";
 
-/** 통제 해제 (제작자 2026-12-13 '서약자 라피스 통제 해제래 공지 바꿔줘'): 본문에 해제 한 줄, 두 몹이 남아 있는 예전 표 그림 첨부는 뺀다 (원본은 비공개 자료에 그대로). 알림은 보내지 않는다 */
-export function controlUnlockSql(now) {
-  const post = `(SELECT MAX(id) FROM board_posts WHERE cat = 'notice' AND title = ${q(CONTROL_TITLE)} AND author = ${q(CONTROL_AUTHOR)})`;
+/** 원본 표 그림 첨부 SQL (D1 SQL 한 줄 100KB 한도라 40KB 씩 이어 붙인다) */
+function picSql(dataDir, list, now) {
+  const picPath = join(dataDir, list["그림"] ?? "");
+  if (!list["그림"] || !existsSync(picPath)) return [];
+  const bytes = readFileSync(picPath);
+  const lines = [
+    `INSERT INTO board_files (post_id, name, type, size, image, data, created_at) VALUES (${POST}, ${q(PIC_NAME)}, 'image/webp', ${bytes.length}, 1, X'', ${now});`,
+  ];
+  const file = `(SELECT MAX(id) FROM board_files WHERE post_id = ${POST} AND name = ${q(PIC_NAME)})`;
+  for (let i = 0; i < bytes.length; i += CHUNK) {
+    lines.push(`UPDATE board_files SET data = CAST(data || X'${bytes.subarray(i, i + CHUNK).toString("hex")}' AS BLOB) WHERE id = ${file};`);
+  }
+  return lines;
+}
+
+/** 2026-12-13 '서약자 라피스 통제 해제' 로 본문에 해제 한 줄을 넣고 표 그림 첨부를 뺐다가, 같은 날 '다시 통제래 원복해줘' 로 되돌림:
+ * 본문을 처음대로, 원본 표 그림을 다시 첨부한다. 알림은 보내지 않는다 */
+export const CONTROL_RELOCK_KEY = "control_relock_20261213";
+export function controlRelockSql(dataDir, now) {
+  const jsonPath = join(dataDir, "길드", "통제_리스트.json");
+  if (!existsSync(jsonPath)) return null;
+  const list = JSON.parse(readFileSync(jsonPath, "utf8"));
   return [
-    `UPDATE board_posts SET body = ${q(controlBody())} WHERE id = ${post};`,
-    `DELETE FROM board_files WHERE post_id = ${post} AND name = '시리온_통제_리스트.webp';`,
-    `INSERT OR REPLACE INTO setup (key, done_at) VALUES ('${CONTROL_UNLOCK_KEY}', ${now});`,
+    `UPDATE board_posts SET body = ${q(controlBody())} WHERE id = ${POST};`,
+    `DELETE FROM board_files WHERE post_id = ${POST} AND name = ${q(PIC_NAME)};`,
+    ...picSql(dataDir, list, now),
+    `INSERT OR REPLACE INTO setup (key, done_at) VALUES ('${CONTROL_RELOCK_KEY}', ${now});`,
   ];
 }
 
@@ -48,22 +69,11 @@ export function controlNoticeSql(dataDir, now) {
   const jsonPath = join(dataDir, "길드", "통제_리스트.json");
   if (!existsSync(jsonPath)) return null;
   const list = JSON.parse(readFileSync(jsonPath, "utf8"));
-  const post = `(SELECT MAX(id) FROM board_posts WHERE cat = 'notice' AND title = ${q(CONTROL_TITLE)} AND author = ${q(CONTROL_AUTHOR)})`;
+  const post = POST;
   const lines = [
     `INSERT INTO board_posts (cat, author, title, body, pinned, created_at) VALUES ('notice', ${q(CONTROL_AUTHOR)}, ${q(CONTROL_TITLE)}, ${q(controlBody())}, 1, ${now});`,
   ];
-  const picPath = join(dataDir, list["그림"] ?? "");
-  if (list["그림"] && existsSync(picPath)) {
-    const bytes = readFileSync(picPath);
-    const name = "시리온_통제_리스트.webp";
-    lines.push(
-      `INSERT INTO board_files (post_id, name, type, size, image, data, created_at) VALUES (${post}, ${q(name)}, 'image/webp', ${bytes.length}, 1, X'', ${now});`,
-    );
-    const file = `(SELECT MAX(id) FROM board_files WHERE post_id = ${post} AND name = ${q(name)})`;
-    for (let i = 0; i < bytes.length; i += CHUNK) {
-      lines.push(`UPDATE board_files SET data = CAST(data || X'${bytes.subarray(i, i + CHUNK).toString("hex")}' AS BLOB) WHERE id = ${file};`);
-    }
-  }
+  lines.push(...picSql(dataDir, list, now));
   // 모두에게 (사람마다 본캐 한 번) 공지 알림과 폰 알림 (push_queue 를 /api/news 가 40대씩 보낸다)
   lines.push(
     `INSERT INTO alerts (user_id, kind, text, link, created_at) SELECT u.id, 'board_notice', ${q(`[공지사항] ${CONTROL_TITLE} · ${CONTROL_AUTHOR}`)}, '#/board/' || ${post}, ${now} ` +
