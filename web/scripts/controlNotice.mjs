@@ -19,7 +19,19 @@ export const CONTROL_CARD_KEY = "control_notice_card2_20261110";
  * 제작자 2026-11-10 '그림 저대로 올리는 것도 좋지만 앱 스타일대로 이쁘게', '이미지도 우리 DB 에서 써도 돼'. 아래 첨부 그림은 원본 표 */
 // 제작자 2026-11-10 '우리 길드는 중립이에요 ~ 이 문장 빼 버려', '아래 통제 리스트를 숙지하시기 바란다고만 해'
 export function controlBody() {
-  return ["아래 통제 리스트를 숙지하시기 바랍니다.", "", "[[통제 리스트]]"].join("\n");
+  return ["아래 통제 리스트를 숙지하시기 바랍니다.", "", "[[통제 리스트]]", "", "· 12/13 모르포시즈 금서고 침식된 서약자 · 라피스 통제 해제"].join("\n");
+}
+
+export const CONTROL_UNLOCK_KEY = "control_unlock_20261213";
+
+/** 통제 해제 (제작자 2026-12-13 '서약자 라피스 통제 해제래 공지 바꿔줘'): 본문에 해제 한 줄, 두 몹이 남아 있는 예전 표 그림 첨부는 뺀다 (원본은 비공개 자료에 그대로). 알림은 보내지 않는다 */
+export function controlUnlockSql(now) {
+  const post = `(SELECT MAX(id) FROM board_posts WHERE cat = 'notice' AND title = ${q(CONTROL_TITLE)} AND author = ${q(CONTROL_AUTHOR)})`;
+  return [
+    `UPDATE board_posts SET body = ${q(controlBody())} WHERE id = ${post};`,
+    `DELETE FROM board_files WHERE post_id = ${post} AND name = '시리온_통제_리스트.webp';`,
+    `INSERT OR REPLACE INTO setup (key, done_at) VALUES ('${CONTROL_UNLOCK_KEY}', ${now});`,
+  ];
 }
 
 /** 이미 올라간 공지 글의 제목·본문을 바꾸는 SQL (setup CONTROL_CARD_KEY 로 한 번) */
