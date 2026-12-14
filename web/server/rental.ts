@@ -107,6 +107,20 @@ export interface RentalRow {
   return_req_at?: number | null;
   /** 반납 날짜를 정하는 대화창 (rental_apps) */
   return_app_id?: number | null;
+  /** 세트 물건의 구성품 JSON [{weapon, enhance, options, level, job}] (제작자 2026-12-14 '기능이 없으면 만들면 되지': 여러 장비를 한 보증금으로 같이 빌려준다). 없으면 한 물건 */
+  parts?: string | null;
+}
+
+export interface RentPart { weapon: string; enhance: number; options: string; level: number; job: string }
+/** parts 칸 -> 구성품 목록 (깨졌으면 null) */
+export function partsOf(v: string | null | undefined): RentPart[] | null {
+  if (!v) return null;
+  try {
+    const a = JSON.parse(v);
+    return Array.isArray(a) && a.length ? (a as RentPart[]) : null;
+  } catch {
+    return null;
+  }
 }
 
 /** 알림에 쓰는 이름: '카타나 +7' */

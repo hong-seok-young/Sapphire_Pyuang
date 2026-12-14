@@ -5,7 +5,7 @@
 // 제작자 요청 2026-11-01, 신청서·줄·대화창 2026-11-02. 2026-11-02 길드원에게 열었다 (server/rental.ts RENT_OPEN)
 import { FORBIDDEN, NEED_LOGIN, TEST_IDS, currentUser, json, readJson } from "../../../server/auth";
 import type { Env } from "../../../server/auth";
-import { DIA_GOLD, termDays, canEnter, checkItem, donations, expectedTimes, isManager, mileageOf, mileageOfNames } from "../../../server/rental";
+import { DIA_GOLD, termDays, canEnter, checkItem, donations, expectedTimes, isManager, mileageOf, mileageOfNames, partsOf } from "../../../server/rental";
 import type { QueueRow, RentalRow } from "../../../server/rental";
 
 interface ReqRow {
@@ -39,7 +39,7 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
   const donatedP = manager ? donations(env) : Promise.resolve(new Map<number, Map<string, number>>());
   const [itemsR, queueR, depositR, charsR, ledgerR, myAppsR] = await env.DB.batch([
     env.DB.prepare(
-      "SELECT id, job, level, weapon, options, enhance, term, price, donor, renter, rented_at, due_at, note, return_req_at, return_app_id FROM rental_items WHERE status = 'open' ORDER BY job, level, weapon, enhance, id",
+      "SELECT id, job, level, weapon, options, enhance, term, price, donor, renter, rented_at, due_at, note, return_req_at, return_app_id, parts FROM rental_items WHERE status = 'open' ORDER BY job, level, weapon, enhance, id",
     ),
     env.DB.prepare("SELECT id, item_id, user_id, status, created_at, app_id FROM rental_requests WHERE status IN ('wait', 'ok') ORDER BY created_at, id"),
     // 지금 대여 중인 무기마다 받은 보증금 (가장 최근의 반납 전 대여)
@@ -88,6 +88,7 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
       price: it.price,
       donor: it.donor,
       note: it.note,
+      parts: partsOf(it.parts),
       renter: it.renter,
       rentedAt: it.rented_at,
       // 빌린 사람이 반납 신청한 때 (운영진과 빌린 사람에게만)

@@ -5740,3 +5740,12 @@ a.cf-at { color: #9fb4ff; }
 @keyframes tile-on-blink { 50% { opacity: 0.4; } }
 @media (prefers-reduced-motion: reduce) { .tile-corner.tile-corner-on span:last-child { animation: none; } }
 .tile-corner.tile-corner-off span { color: var(--muted); }
+/* 장비대여 세트 (제작자 2026-12-14): 목록 칸에 구성품 그림 2x2, 정보창에 구성품 한 줄씩 */
+.rent-slot-set { display: grid; grid-template-columns: repeat(2, 10px); grid-template-rows: repeat(2, 10px); gap: 0; }
+.rent-slot-set > span { width: 10px; height: 10px; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.rent-set { list-style: none; margin: 4px 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
+.rent-set li { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.rent-set li > span:last-child { display: flex; flex-direction: column; min-width: 0; }
+.rent-set b { font-size: 13px; font-weight: 600; }
+.rent-set b em { margin-left: 2px; font-style: normal; color: var(--gold); }
+.rent-set small { font-size: 11px; color: #ff9f43; }

@@ -9,7 +9,7 @@ import type { Env, Job, User } from "./auth";
 import { activeMaint } from "./maint";
 import { TYPE_NAME, officialUrl } from "./official";
 import { effective, loadCatalog, loadRules, loadSettings, wallet } from "./platshop";
-import { DIA_GOLD, termDays, termName, canEnter, isManager, manText, mileageOf } from "./rental";
+import { DIA_GOLD, termDays, termName, canEnter, isManager, manText, mileageOf, partsOf } from "./rental";
 import { allParties, canUseGd, candidateNo, slotText, weeks } from "./gdungeon";
 import type { RentTerm } from "./rentalParse";
 
@@ -238,7 +238,7 @@ interface LedgerRow {
 /** 장비대여 목록 (화면 '목록'과 같은 값). 쓰는 사람과 기한은 모두에게, 줄 명단·신청서·사람마다 마일리지는 운영진만 */
 async function rentalSection(env: Env, me: User, manager: boolean, mentioned: string[], ledger: LedgerRow[]): Promise<string> {
   const [itemsR, queueR, balR] = await env.DB.batch([
-    env.DB.prepare("SELECT id, job, level, weapon, options, enhance, term, price, donor, renter, rented_at, note FROM rental_items WHERE status = 'open' ORDER BY job, level, weapon, enhance, id"),
+    env.DB.prepare("SELECT id, job, level, weapon, options, enhance, term, price, donor, renter, rented_at, note, parts FROM rental_items WHERE status = 'open' ORDER BY job, level, weapon, enhance, id"),
     env.DB.prepare("SELECT item_id, user_id, status FROM rental_requests WHERE status IN ('wait', 'ok') ORDER BY created_at, id"),
     // 사람마다 (묶은 캐릭터는 본캐로 합쳐서, mileageOf 와 같은 셈)
     env.DB.prepare(
@@ -247,13 +247,16 @@ async function rentalSection(env: Env, me: User, manager: boolean, mentioned: st
   ]);
   const line = new Map<number, { user_id: string; status: string }[]>();
   for (const r of queueR.results as { item_id: number; user_id: string; status: string }[]) line.set(r.item_id, [...(line.get(r.item_id) ?? []), r]);
-  const items = itemsR.results as { id: number; job: string; level: number; weapon: string; options: string; enhance: number; term: RentTerm; price: number; donor: string | null; renter: string | null; rented_at: number | null; note: string | null }[];
+  const items = itemsR.results as { id: number; job: string; level: number; weapon: string; options: string; enhance: number; term: RentTerm; price: number; donor: string | null; renter: string | null; rented_at: number | null; note: string | null; parts: string | null }[];
   const lines = items.map((i) => {
     const days = termDays(i.term);
     const due = i.renter && i.rented_at && days ? i.rented_at + days * DAY : null;
     const q = line.get(i.id) ?? [];
     return (
-      `#${i.id} ${jobsText(i.job)} Lv.${i.level} ${i.weapon}${i.enhance > 0 ? ` +${i.enhance}` : ""}${i.options ? ` ${i.options}` : ""} · ${termName(i.term)} · 보증금 💎${i.price}(${manText(i.price * DIA_GOLD)} 골드)` +
+      `#${i.id} ${jobsText(i.job)} Lv.${i.level} ${i.weapon}${i.enhance > 0 ? ` +${i.enhance}` : ""}${i.options ? ` ${i.options}` : ""}${(() => {
+        const ps = partsOf(i.parts);
+        return ps ? ` (세트 ${ps.length}개: ${ps.map((p) => `${p.enhance > 0 ? `+${p.enhance} ` : ""}${p.weapon}${p.options ? ` ${p.options}` : ""}`).join(", ")})` : "";
+      })()} · ${termName(i.term)} · 보증금 💎${i.price}(${manText(i.price * DIA_GOLD)} 골드)` +
       `${i.renter ? ` · 대여 중 ${i.renter}${due ? ` ${md(due)}까지` : ""}` : ""}${q.length ? ` · 대기 ${q.length}명${manager ? ` (${q.map((x) => `${x.user_id} ${REQ_STATUS[x.status]}`).join(", ")})` : ""}` : ""}` +
       `${i.donor ? ` · 기부 ${i.donor}` : ""}${i.note ? ` · "${oneLine(i.note)}"` : ""}`
     );

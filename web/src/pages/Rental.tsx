@@ -72,6 +72,7 @@ import type {
   RentData,
   RentFields,
   RentItem,
+  RentPart,
   RentLogRow,
   RentTerm,
 } from "../rental";
@@ -465,9 +466,11 @@ export function RentalPage({
                           </span>
                           <span className="rent-op">
                             {job === "etc" && <b className="rent-jb">{jobsText(i.job)}</b>}
-                            {optionParts(i.options)
-                              .map(([n, v]) => `${n}${v}`)
-                              .join(" ") || i.options}
+                            {i.parts?.length
+                              ? i.parts.map((p) => optionParts(p.options).map(([n, v]) => `${n}${v}`).join("") || p.weapon).join(" · ")
+                              : optionParts(i.options)
+                                  .map(([n, v]) => `${n}${v}`)
+                                  .join(" ") || i.options}
                           </span>
                           {/* 기한 없는 것은 표시 없이, 기한이 있으면 '3주' (2주 이하는 붉게) */}
                           {i.term !== "none" && (
@@ -525,8 +528,18 @@ export function RentalPage({
 }
 
 /** 무기 그림 칸 (+강 표). 위키 무기가 아니면 아이템 책·비슷한 이름의 그림, 그래도 없으면 종류 그림 (제작자 2026-11-12 '아이콘이 비지 않게', 전에는 '?') */
-function Slot({ wiki, item }: { wiki: Wiki; item: { weapon: string } }) {
+function Slot({ wiki, item }: { wiki: Wiki; item: { weapon: string; parts?: RentPart[] | null } }) {
   const book = useBook();
+  // 세트는 구성품 그림을 두 줄 두 칸으로 (제작자 2026-12-14 세트 대여)
+  if (item.parts?.length)
+    return (
+      <span className="rent-slot rent-slot-set">
+        {item.parts.slice(0, 4).map((p, k) => {
+          const pp = weaponOf(wiki, p.weapon)?.icon ?? itemPic(wiki, book, p.weapon);
+          return <span key={k}>{pp && <PicImg pic={pp} fit={10} />}</span>;
+        })}
+      </span>
+    );
   const pic = weaponOf(wiki, item.weapon)?.icon ?? itemPic(wiki, book, item.weapon);
   return (
     <span className="rent-slot">
@@ -602,19 +615,39 @@ function ItemPopup({
             </span>
           </b>
           <p className="mk-tip-lv">요구 레벨 {levelOf(wiki, item)}</p>
-          {facts.stats.map((s) => (
+          {/* 세트: 구성품마다 그림, +강, 요구 레벨, 옵션 (한 보증금으로 같이 빌려준다) */}
+          {item.parts?.length ? (
+            <ul className="rent-set">
+              {item.parts.map((p, k) => (
+                <li key={k}>
+                  <Slot wiki={wiki} item={p} />
+                  <span>
+                    <b>
+                      {p.weapon}
+                      {p.enhance > 0 && <em>+{p.enhance}</em>}
+                    </b>
+                    <small>
+                      Lv.{p.level}
+                      {optionFull(p.options).map(([n, v]) => ` · ${n} ${v}`).join("") || (p.options ? ` · ${p.options}` : "")}
+                    </small>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          {!item.parts?.length && facts.stats.map((s) => (
             <p key={s}>{s}</p>
           ))}
-          {values.map(([n, v]) => (
+          {!item.parts?.length && values.map(([n, v]) => (
             <p key={n}>
               {n} {v}
             </p>
           ))}
-          {!values.length && item.options && <p>{item.options}</p>}
-          {facts.options.fixed.map((f) => (
+          {!item.parts?.length && !values.length && item.options && <p>{item.options}</p>}
+          {!item.parts?.length && facts.options.fixed.map((f) => (
             <p key={f}>{f}</p>
           ))}
-          {facts.options.sets.map((s) => (
+          {!item.parts?.length && facts.options.sets.map((s) => (
             <p key={s} className="mk-tip-dim">
               {s}
             </p>

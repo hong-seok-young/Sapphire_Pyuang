@@ -54,6 +54,9 @@ export function jobsText(s: string | null | undefined): string {
 export type ReqStatus = "wait" | "ok" | "done" | "no" | "cancel";
 export const STATUS_NAME: Record<ReqStatus, string> = { wait: "확인 전", ok: "수락", done: "대여 완료", no: "거절", cancel: "취소" };
 
+/** 세트 물건의 구성품 하나 (server/rental.ts RentPart) */
+export interface RentPart { weapon: string; enhance: number; options: string; level: number; job: string }
+
 export interface RentItem {
   id: number;
   /** 직업 하나나 여럿 ('warrior,ranger', 네 직업 모두면 공용). jobsOf */
@@ -68,6 +71,8 @@ export interface RentItem {
   price: number;
   donor: string | null;
   note: string | null;
+  /** 세트 물건의 구성품 (제작자 2026-12-14: 여러 장비를 한 보증금으로 같이). 없으면 한 물건 */
+  parts?: RentPart[] | null;
   /** 지금 쓰는 사람 */
   renter: string | null;
   rentedAt: number | null;

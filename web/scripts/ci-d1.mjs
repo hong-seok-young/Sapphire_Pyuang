@@ -117,7 +117,7 @@ const ADDED_COLUMNS = [
   ["official_news", "html", "TEXT"], ["official_news", "src", "TEXT"], ["official_news", "added_at", "INTEGER"],
   ["rental_requests", "app_id", "INTEGER"],
   ["rental_requests", "gold", "INTEGER"],
-  ["rental_items", "return_req_at", "INTEGER"], ["rental_items", "return_app_id", "INTEGER"],
+  ["rental_items", "return_req_at", "INTEGER"], ["rental_items", "return_app_id", "INTEGER"], ["rental_items", "parts", "TEXT"],
   // 건의함 익명 글·댓글 (2026-11-09, server/board.ts)
   ["board_posts", "anon", "INTEGER NOT NULL DEFAULT 0"], ["board_comments", "anon", "INTEGER NOT NULL DEFAULT 0"],
   ["donate_items", "options", "TEXT"], ["donate_items", "enchant", "TEXT"],
@@ -567,6 +567,54 @@ if (!queryFirst("SELECT 1 AS ok FROM setup WHERE key = 'rental_add_20261208'")?.
       added++;
     }
     sql.push(`INSERT OR REPLACE INTO setup (key, done_at) VALUES ('rental_add_20261208', ${now});`);
+    runSql(sql);
+    console.log(`장비대여 물건 ${added}개를 더했어요`);
+  }
+}
+
+// 장비대여 기부 추가와 세트 (제작자 2026-12-14 '기능이 없으면 만들면 되지'): 비공개 자료 길드/장비대여/추가_20261214.json 의 rows 를 rental_items 에 넣고
+// (세트는 parts 에 구성품 JSON), 같은 물건을 기부함의 확정 기부(donate_items, status done, place rent)로 넣어 명예의 전당에 든다.
+// 골드 가치 = 보증금 💎 x 10만 / 1.5 (제작자 '대여 보증금은 골드 시세의 1.5배', '거꾸로 역산'), 마일리지는 기부함과 같은 셈 (확정 골드 합 x 0.6 / 10만 내림 - 이미 받은 dia, server/donate.ts syncDia).
+// 기부자에게 장비대여 알림과 폰 알림. 한 번만 (setup 'rental_add_20261214'). 실행 기록에는 개수만
+if (!queryFirst("SELECT 1 AS ok FROM setup WHERE key = 'rental_add_20261214'")?.ok) {
+  const file = "../자료/길드/장비대여/추가_20261214.json";
+  if (existsSync(file)) {
+    const q = (s) => (s === null || s === undefined ? "NULL" : typeof s === "number" ? String(s) : "'" + String(s).replace(/'/g, "''") + "'");
+    const { rows, donor } = JSON.parse(readFileSync(file, "utf8"));
+    const now = Date.now();
+    const sql = [];
+    let added = 0;
+    for (const r of rows) {
+      const have = Number(queryFirst(`SELECT COUNT(*) AS n FROM rental_items WHERE status != 'gone' AND weapon = ${q(r.weapon)} AND options = ${q(r.options)} AND donor IS ${q(donor)}`)?.n ?? 0);
+      if (have) continue;
+      const parts = r.parts ? JSON.stringify(r.parts) : null;
+      sql.push(
+        "INSERT INTO rental_items (job, level, weapon, options, enhance, term, price, donor, parts, note, status, created_at, updated_at, updated_by) VALUES (" +
+          [q(r.job), r.level, q(r.weapon), q(r.options), r.enhance, q(r.term), r.price, q(donor), q(parts), "NULL", "'open'", now, now, "'카톡 목록 추가'"].join(", ") +
+          ");",
+      );
+      const label = r.parts ? r.parts.map((p) => `${p.enhance > 0 ? `+${p.enhance} ` : ""}${p.weapon} ${p.options}`).join(" · ") : null;
+      const opts = r.parts ? null : r.options === "체20" ? "체력 20" : r.options || null;
+      sql.push(
+        "INSERT INTO donate_items (who, item, qty, enhance, note, options, enchant, gold_ask, gold, dia, status, place, rental_id, created_at, created_by, done_at, done_by) VALUES (" +
+          [q(donor), q(r.weapon), 1, r.enhance, q(label), q(opts), "NULL", "NULL", r.gold, 0, "'done'", "'rent'", "last_insert_rowid()", now, "'멍멍'", now, "'멍멍'"].join(", ") +
+          ");",
+      );
+      added++;
+    }
+    if (added) {
+      const W = q(donor);
+      const DIFF = `(SELECT (COALESCE(SUM(CASE WHEN status IN ('done', 'hall') THEN gold ELSE 0 END), 0) * 6) / 1000000 - COALESCE(SUM(dia), 0) FROM donate_items WHERE who = ${W})`;
+      sql.push(
+        `INSERT INTO rental_mileage (who, delta, reason, note, by_user, created_at) SELECT ${W}, ${DIFF}, 'donate', '기부함 · 반죽음의망토 · 무도가 4종 세트 (장비대여)', '멍멍', ${now} WHERE ${DIFF} > 0;`,
+        `UPDATE donate_items SET dia = dia + ${DIFF} WHERE id = (SELECT MAX(id) FROM donate_items WHERE who = ${W} AND created_at = ${now}) AND ${DIFF} > 0;`,
+        "INSERT INTO alerts (user_id, kind, text, link, created_at) " +
+          `SELECT ${W}, 'rent', '[장비대여] 기부하신 반죽음의망토 · 무도가 4종 세트가 대여 목록에 올라갔어요 · 마일리지 💎' || m.delta || ' 들어왔어요', '#/rent?v=apps', ${now} ` +
+          `FROM rental_mileage m WHERE m.who = ${W} AND m.created_at = ${now} AND m.reason = 'donate' AND EXISTS (SELECT 1 FROM users WHERE id = ${W});`,
+        `INSERT INTO push_queue (kind, created_at, last, claimed_at) SELECT 'rent', ${now}, '', NULL WHERE EXISTS (SELECT 1 FROM alerts WHERE kind = 'rent' AND created_at = ${now});`,
+      );
+    }
+    sql.push(`INSERT OR REPLACE INTO setup (key, done_at) VALUES ('rental_add_20261214', ${now});`);
     runSql(sql);
     console.log(`장비대여 물건 ${added}개를 더했어요`);
   }
