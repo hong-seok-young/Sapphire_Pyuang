@@ -351,3 +351,28 @@ function runSql(lines) {
     console.log(`챗봇 개선 완료(잡담방 비밀번호) ${n}건`);
   }
 }
+
+// 챗봇 개선 완료 2026-12-14 둘째 (제작자 '챗봇개선좀 해바'): 자료가 있는데 안 붙던 10건.
+// ① 강화 확률·강화 효과(무기·마법사·보조무기·방어구)·수리 표를 표 이름 낱말 없이도 (src/chat.ts enhanceTables): #219 #97 #189 #193 #107 #165
+// ② 제작 재료를 떨구는 몬스터·사냥터, 결과 장비의 부위·레벨·직업, 제작표에만 있는 재료 이름 (src/chatKnow.ts sourcesOf·craftLine): #210 #142
+// ③ 헌팅그라운드 사냥터 몬스터가 떨구는 재료의 도감 (chatKnow placeDrops): #209 ④ 줄임말 고요모 (build_trend.py ALIASES): #167. setup 'gap_fix_batch_20261214'
+{
+  const KEY = "gap_fix_batch_20261214";
+  const done = queryFirst(`SELECT 1 AS d FROM setup WHERE key = '${KEY}'`)?.d;
+  if (!done) {
+    const now = Date.now();
+    const NOTE = "이제 그 자료로 답해요";
+    const OPEN = `g.status = 'open' AND g.id IN (219, 97, 189, 193, 107, 165, 210, 142, 209, 167)`;
+    const n = queryFirst(`SELECT COUNT(*) AS n FROM chat_gaps g WHERE ${OPEN}`)?.n ?? 0;
+    runSql([
+      "INSERT INTO alerts (user_id, kind, text, link, created_at) " +
+        `SELECT g.user_id, 'chat_fixed', '챗봇이 개선됐어요. 물어봤던 “' || substr(replace(replace(g.question, char(10), ' '), char(13), ' '), 1, 40) || '” · ${NOTE}', ` +
+        "CASE WHEN EXISTS (SELECT 1 FROM chat_threads t WHERE t.id = g.thread_id AND t.user_id = g.user_id) THEN '#/chat/' || g.thread_id || '?again=' || g.id ELSE '#/chat' END, " +
+        `${now} FROM chat_gaps g WHERE ${OPEN} AND NOT EXISTS (SELECT 1 FROM users u WHERE u.id = g.user_id AND u.role = 'developer') ` +
+        "AND COALESCE((SELECT p.enabled FROM alert_prefs p WHERE p.user_id = g.user_id AND p.kind = 'chat_fixed'), 1) = 1;",
+      `UPDATE chat_gaps SET status = 'fixed', note = '${NOTE}', fixed_at = ${now} WHERE id IN (SELECT g.id FROM chat_gaps g WHERE ${OPEN});`,
+      `INSERT OR IGNORE INTO setup (key, done_at) VALUES ('${KEY}', ${now});`,
+    ]);
+    console.log(`챗봇 개선 완료(2026-12-14) ${n}건`);
+  }
+}

@@ -62,8 +62,13 @@ function variantLine(v: BookVariant): string {
   return bits.join(" · ");
 }
 
-function craftLine(c: Craft): string {
-  const to = c.to.map(([n, k]) => `${n}${k && k !== 1 ? ` x${k}` : ""}`).join(", ");
+function craftLine(c: Craft, book?: Book): string {
+  // 결과가 장비면 부위·요구 레벨·직업도 (챗봇 개선 2026-12-14: '가공된월광석 어디에 써?'에 Lv.46 모자 넷의 직업을 몰랐다)
+  const gear = (n: string) => {
+    const v = book?.items[n]?.find((x) => x.lv || x.jobs?.length);
+    return v ? ` [${[v.s, v.lv ? `Lv.${v.lv}` : "", v.jobs?.join("·")].filter(Boolean).join(" ")}]` : "";
+  };
+  const to = c.to.map(([n, k]) => `${n}${k && k !== 1 ? ` x${k}` : ""}${gear(n)}`).join(", ");
   const ins = c.ins.map(([n, k]) => `${n} x${k}`).join(", ");
   return `${ins}${c.gold ? ` + ${gold(c.gold)}` : ""} → ${to}${c.pick ? " (중 1개 고름)" : ""}${c.rnd ? " (랜덤)" : ""} · ${c.at}`;
 }
@@ -84,7 +89,8 @@ function namesIn(question: string, book: Book, extra: string[]): string[] {
     const k = nkey(name);
     if (!hits.has(k)) hits.set(k, name);
   };
-  for (const name of [...Object.keys(book.items), ...extra]) {
+  // 제작 재료로만 나오는 이름도 ('가공된월광석': 아이템 사전·위키 드랍표에 없고 제작표에만 있다)
+  for (const name of [...Object.keys(book.items), ...extra, ...Object.keys(book.use ?? {}), ...Object.keys(book.make ?? {})]) {
     const k = nkey(name);
     if (k.length >= 3 ? q.includes(k) : k.length === 2 && tokens.has(name)) add(name);
   }
@@ -110,8 +116,14 @@ async function itemPart(question: string, extra: string[]): Promise<{ text: stri
     for (const v of vs) lines.push(`- 게임 정보: ${variantLine(v)}`);
     const uses = (book.use?.[k] ?? []).map((i) => book.craft?.[i]).filter(Boolean) as Craft[];
     const makes = (book.make?.[k] ?? []).map((i) => book.craft?.[i]).filter(Boolean) as Craft[];
-    if (uses.length) lines.push(`- 쓰는 곳 (재료로 들어가는 제작·교환 ${uses.length}곳):\n` + uses.map((c) => "  · " + craftLine(c)).join("\n"));
-    if (makes.length) lines.push(`- 만드는 법 (${makes.length}곳):\n` + makes.map((c) => "  · " + craftLine(c)).join("\n"));
+    if (uses.length) lines.push(`- 쓰는 곳 (재료로 들어가는 제작·교환 ${uses.length}곳):\n` + uses.map((c) => "  · " + craftLine(c, book)).join("\n"));
+    if (makes.length) {
+      lines.push(`- 만드는 법 (${makes.length}곳):\n` + makes.map((c) => "  · " + craftLine(c, book)).join("\n"));
+      // 재료를 어디서 얻는지 (챗봇 개선 2026-12-14: '권능의투구 재료 뭐 잡아야 돼'에 재료 이름만 있고 얻는 곳이 없었다)
+      const mats = [...new Set(makes.slice(0, 3).flatMap((c) => c.ins.map(([n]) => n)))];
+      const src = await sourcesOf(mats);
+      if (src) lines.push("- 재료 얻는 곳 (위키 드랍표):\n" + src);
+    }
     if (lore?.box?.length) lines.push("- 게임 상점 상자에 들어 있음: " + lore.box.map(([b, n]) => `${b} (${n}개)`).join(", "));
     if (lore?.odds?.length) lines.push("- 공식 확률 표: " + lore.odds.map(([, t, p]) => `${t} ${p}`).join(", "));
     if (lore?.posts?.length) lines.push("- 카페 드랍표 글에서:\n" + lore.posts.map(([id, t, ls]) => `  · [${t} · 글 ${id}] ${ls.join(" / ")}`).join("\n"));
@@ -128,6 +140,35 @@ async function itemPart(question: string, extra: string[]): Promise<{ text: stri
     text: "[아이템 지식 · 앱의 아이템 화면과 같은 자료: 게임 도감 정보 사전, 제작·교환표(조합책·드랍표 NPC), 상점, 공식 확률, 카페 글, 길드 자료, 해외 위키 번역]\n" + blocks.join("\n\n"),
     found: names.map((n) => "아이템 지식: " + n),
   };
+}
+
+interface WikiItem { name: string; from?: string[] }
+interface WikiMonster { name: string; level?: number; place?: string }
+interface WikiPlace { name: string; level?: (number | null)[] }
+
+/** 재료마다 떨구는 몬스터와 사냥터 (위키 드랍표) */
+async function sourcesOf(mats: string[]): Promise<string> {
+  if (!mats.length) return "";
+  const [items, mons, places] = await Promise.all([
+    load<Record<string, WikiItem>>("/data/items.json"),
+    load<Record<string, WikiMonster>>("/data/monsters.json"),
+    load<Record<string, WikiPlace>>("/data/places.json"),
+  ]);
+  if (!items) return "";
+  const out: string[] = [];
+  for (const m of mats) {
+    const it = items[m] ?? Object.values(items).find((x) => nkey(x.name) === nkey(m));
+    const from = it?.from ?? [];
+    if (!from.length) continue;
+    const where = from.slice(0, 8).map((key) => {
+      const mon = mons?.[key];
+      const name = mon?.name ?? key.split("@")[0];
+      const pl = places?.[mon?.place ?? key.split("@")[1] ?? ""];
+      return `${name}${mon?.level ? ` Lv.${mon.level}` : ""}${pl ? ` (${pl.name})` : ""}`;
+    });
+    out.push(`  · ${m}: ${where.join(", ")}${from.length > 8 ? " …" : ""}`);
+  }
+  return out.join("\n");
 }
 
 /** 길드 톡방 사실과 줄임말 */
@@ -251,21 +292,22 @@ function dexPart(question: string, dex: Dex): { text: string; found: string[] } 
 }
 
 /** 질문에 나온 아이템이 들어가는 도감 항목 (아이템 책에 없는 이벤트 도감 재료도: '리엘의 계약서' -> '전장의 화신!') */
-function dexItemPart(question: string, dex: Dex, covered: string[]): { text: string; found: string[] } | null {
+function dexItemPart(question: string, dex: Dex, covered: string[], extraItems: string[] = []): { text: string; found: string[] } | null {
   const q = nkey(question);
   const skip = new Set(covered.map(nkey));
+  const extra = new Set(extraItems.map(nkey));
   const byItem = new Map<string, { e: DexEntry; n: number; plus: number | null; info?: string }[]>();
   for (const e of dex.entries)
     for (const it of e.items) {
       const k = nkey(it.name);
-      if (k.length < 3 || skip.has(k) || !q.includes(k)) continue;
+      if (k.length < 3 || skip.has(k) || !(q.includes(k) || extra.has(k))) continue;
       const list = byItem.get(it.name) ?? [];
       list.push({ e, n: it.n, plus: it.plus, info: it.info });
       byItem.set(it.name, list);
     }
   if (!byItem.size) return null;
   const eff = (e: DexEntry) => e.effects.map(([s2, v, pct]) => `${s2} ${v}${pct ? "%" : ""}`).join(", ");
-  const lines = [...byItem].slice(0, 4).map(
+  const lines = [...byItem].slice(0, Math.max(4, extra.size)).map(
     ([name, list]) =>
       `- ${name}${list[0].info ? ` (${list[0].info})` : ""}: ` +
       list
@@ -273,13 +315,33 @@ function dexItemPart(question: string, dex: Dex, covered: string[]): { text: str
         .map(({ e, n, plus }) => `도감 '${e.name}'(${e.cat ?? "일반"}${e.period ? `, 기간 ${e.period}` : ""}, 효과 ${eff(e)})에 ${plus ? `+${plus} ` : ""}${n}개`)
         .join(" / "),
   );
-  return { text: "[도감 퀘스트에 들어가는 아이템 · 앱 도감 계산기 자료]\n" + lines.join("\n"), found: [...byItem.keys()].slice(0, 4).map((n) => "도감 재료: " + n) };
+  return { text: "[도감 퀘스트에 들어가는 아이템 · 앱 도감 계산기 자료]\n" + lines.join("\n"), found: [...byItem.keys()].slice(0, Math.max(4, extra.size)).map((n) => "도감 재료: " + n) };
+}
+
+/** 사냥터 이름(또는 '헌그'·'헌팅그라운드')과 도감·재료를 같이 물으면 그 사냥터 몬스터가 떨구는 재료 (챗봇 개선 2026-12-14:
+ * '헌팅그라운드 몬스터 고유 재료(이끼긴 등갑)의 도감 내용' — 재료 이름을 틀리게 적어 도감 재료를 못 찾았다) */
+async function placeDrops(question: string): Promise<string[]> {
+  if (!/도감|재료|드랍|드롭|사용처|어디에/.test(question)) return [];
+  const [mons, places] = await Promise.all([load<Record<string, WikiMonster & { drops?: string[] }>>("/data/monsters.json"), load<Record<string, WikiPlace & { title?: string }>>("/data/places.json")]);
+  if (!mons || !places) return [];
+  const q = nkey(question);
+  const hunt = /헌그|헌팅/.test(q);
+  const ids = Object.entries(places)
+    .filter(([, pl]) => (hunt && (pl.title ?? "").includes("헌팅그라운드")) || (nkey(pl.name).length >= 3 && q.includes(nkey(pl.name))))
+    .map(([id]) => id);
+  if (!ids.length) return [];
+  return [...new Set(Object.values(mons).filter((m) => m.place && ids.includes(m.place)).flatMap((m) => m.drops ?? []))];
 }
 
 /** 질문에 맞는 아이템 지식·톡방 이야기·도감 자료. names = 위키 아이템 이름 (책에 없는 위키 아이템도 지식을 찾게) */
 export async function knowContext(question: string, names: string[] = []): Promise<{ text: string; found: string[] }> {
-  const [items, cf, dex] = await Promise.all([itemPart(question, names).catch(() => null), load<ChatFacts>("/data/chatfacts.json"), load<Dex>("/data/dex.json")]);
+  const [items, cf, dex, drops] = await Promise.all([
+    itemPart(question, names).catch(() => null),
+    load<ChatFacts>("/data/chatfacts.json"),
+    load<Dex>("/data/dex.json"),
+    placeDrops(question).catch(() => [] as string[]),
+  ]);
   const covered = (items?.found ?? []).map((f) => f.replace("아이템 지식: ", ""));
-  const outs = [items, dex && dexItemPart(question, dex, covered), cf && factPart(question, cf), dex && dexPart(question, dex)].filter(Boolean) as { text: string; found: string[] }[];
+  const outs = [items, dex && dexItemPart(question, dex, covered, drops), cf && factPart(question, cf), dex && dexPart(question, dex)].filter(Boolean) as { text: string; found: string[] }[];
   return { text: outs.map((o) => o.text).join("\n\n"), found: outs.flatMap((o) => o.found) };
 }

@@ -306,6 +306,35 @@ function monsterLine(m: Monster): string {
  * 맞는 공략을 못 붙였다). 레벨만 물으면 직업은 물은 사람 것, 사진만 보내면 둘 다 물은 사람 것.
  * 사진에서 먼저 읽은 값(seen)이 있으면 사진 속 캐릭터의 직업, 레벨을 먼저 쓰고, 사진에 보이는 이름도 질문 낱말처럼 찾는다.
  */
+/** 강화 확률·강화 효과·수리 질문에 붙일 공식 표 번호 (챗봇 개선 2026-12-14) */
+export function enhanceTables(question: string): string[] {
+  const q = question.replace(/\s+/g, "");
+  // '5다크스틸쉴드', '6껍갑' 처럼 이름 앞 숫자도 강화 (아머·방어를 물을 때)
+  const enh = /강화|\d+강(?!인)|[칠팔구]강|주문서|마법서/.test(q) || (/아머|방어도|방어력/.test(q) && /(^|[^\d.])[1-9]\d?[가-힣]/.test(question));
+  const sub = /화살집|화살통|보조무기|보조장비/.test(q);
+  if (!enh && !sub && !/수리|기원석/.test(q)) return [];
+  const armor = /갑옷|방어구|투구|모자|장갑|글러브|신발|장화|부츠|쉴드|방패|아머|방어도|껍갑|데조모|도살투|스파쉴|닼쉴/.test(q);
+  const weapon = /무기|검|소드|보우|활|지팡이|봉|홀|너클|카타르|고지|고봉|번지|파홀/.test(q) || (!armor && !sub);
+  const mage = /지팡이|봉|홀|법사|마법사|고지|고봉|번지|파홀/.test(q);
+  const out: string[] = [];
+  if (/확률|성공|실패|파괴|기댓값|기대값|기대|몇장|몇번|몇개|비용|주문서|마법서|줌/.test(q) && enh) {
+    const kind = (w: string, a: string) => [...(weapon ? [w] : []), ...(armor ? [a] : [])];
+    out.push(...kind("120101", "120102"));
+    if (/축복/.test(q)) out.push(...kind("120201", "120202"));
+    if (/마력의?마법서|마력/.test(q)) out.push(...kind("120301", "120302"));
+    if (/용사/.test(q)) out.push(...kind("120401", "120402"));
+    if (/아바돈/.test(q)) out.push(...kind("120501", "120502"));
+    if (/보호/.test(q)) out.push(...kind("120503", "120504"));
+  }
+  if (sub || (enh && /효과|명중|아머|방어|데미지|뎀|공격|올라|좋아|세|쎄|차이|정밀|몇방/.test(q))) {
+    if (sub) out.push("120800");
+    if (weapon && !sub) out.push(mage ? "120700" : "120600");
+    if (armor) out.push("120900");
+  }
+  if (/수리|파괴|복구|기원석/.test(q)) out.push("80101");
+  return [...new Set(out)];
+}
+
 /** 통제 리스트를 붙일 질문 (잡아도 되는지, 통제·중립·쟁) */
 const CONTROL_ASK = /통제|중립|잡아도|잡으면|잡지 ?말|잡아 ?돼|건드려도|양보제|쟁 ?길드/;
 
@@ -568,6 +597,12 @@ export function wikiContext(
         .filter((x) => x.score >= (askOdds ? 1 : 3))
         .sort((a, b) => b.score - a.score)
         .slice(0, 4);
+      // 강화 확률·강화 효과·수리 표 (챗봇 개선 2026-12-14: '무기8강에서 9강 확률', '화살집 강화하면 아머 올라?', '5껍갑 6껍갑 아머 차이'에
+      // 표 이름 낱말이 질문에 없어 공식 표가 안 붙었다). 무기·방어구 말이 없으면 둘 다
+      for (const key of enhanceTables(question)) {
+        const t = odds.tables.find((x) => x.key === key);
+        if (t && !scoredOdds.some((x) => x.t === t)) scoredOdds.push({ t, secs: [], score: 0 });
+      }
       // 질문에 분류 이름이 그대로 나오면('랜덤 코스튬 상자', '신비로운 코스튬 상자') 그 분류의 표를 모두 (챗봇 개선 2026-11-10: 랜덤 코스튬 상자 8개 표 중 둘만 붙었다)
       for (const t of odds.tables) {
         if (scoredOdds.length >= 12 || scoredOdds.some((x) => x.t === t)) continue;
