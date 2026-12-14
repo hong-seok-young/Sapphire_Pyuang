@@ -216,7 +216,9 @@ export function RentalPage({
   // 공용이거나 여러 직업인 물건은 그 직업 칸마다 보인다
   // 무기가 아닌 것(방어구·장신구·펫)은 직업 칸이 아니라 '기타' 칸에만
   // 튜토리얼 예시 무기는 보는 칸 맨 앞에 (src/sample.ts)
-  const etcOf = (i: RentItem) => isEtc(wiki, book, i.weapon);
+  // 세트는 구성품이 무기가 아닌 것(방어구·장신구·펫)이 하나라도 있으면 기타 칸 (제작자 2026-12-14 '무도가 4종 세트는 기타로')
+  const etcOf = (i: RentItem) =>
+    i.parts?.length ? i.parts.some((p) => isEtc(wiki, book, p.weapon) || !weaponOf(wiki, p.weapon)) : isEtc(wiki, book, i.weapon);
   const inTab = (i: RentItem, t: Job | "etc") =>
     isSample(i.id) || (t === "etc" ? etcOf(i) : !etcOf(i) && jobsOf(i.job).includes(t));
   const ofJob = data.items.filter((i) => inTab(i, job));
