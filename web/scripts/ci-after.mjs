@@ -328,3 +328,26 @@ function runSql(lines) {
     console.log(`챗봇 개선 완료(2026-12-06 공식 이벤트) ${total}건`);
   }
 }
+
+// 챗봇 개선 완료 2026-12-14 (제작자 '사파이어 잡담방 비번이야, 챗봇에 물어보면 답하게 해 주고 챗봇개선 해결 1건 해줘'): #222 잡담방 비밀번호.
+// 값은 자료 저장소 제공/잡담방_비밀번호.md (공개 저장소에는 적지 않는다), 이 배포의 'Data library (chatbot)' 가 넣는다. setup 'gap_fix_chatpw_20261214'
+{
+  const KEY = "gap_fix_chatpw_20261214";
+  const done = queryFirst(`SELECT 1 AS d FROM setup WHERE key = '${KEY}'`)?.d;
+  if (!done) {
+    const now = Date.now();
+    const NOTE = "사파이어 잡담방 비밀번호를 알려 드려요";
+    const OPEN = `g.status = 'open' AND g.id = 222`;
+    const n = queryFirst(`SELECT COUNT(*) AS n FROM chat_gaps g WHERE ${OPEN}`)?.n ?? 0;
+    runSql([
+      "INSERT INTO alerts (user_id, kind, text, link, created_at) " +
+        `SELECT g.user_id, 'chat_fixed', '챗봇이 개선됐어요. 물어봤던 “' || substr(replace(replace(g.question, char(10), ' '), char(13), ' '), 1, 40) || '” · ${NOTE}', ` +
+        "CASE WHEN EXISTS (SELECT 1 FROM chat_threads t WHERE t.id = g.thread_id AND t.user_id = g.user_id) THEN '#/chat/' || g.thread_id || '?again=' || g.id ELSE '#/chat' END, " +
+        `${now} FROM chat_gaps g WHERE ${OPEN} AND NOT EXISTS (SELECT 1 FROM users u WHERE u.id = g.user_id AND u.role = 'developer') ` +
+        "AND COALESCE((SELECT p.enabled FROM alert_prefs p WHERE p.user_id = g.user_id AND p.kind = 'chat_fixed'), 1) = 1;",
+      `UPDATE chat_gaps SET status = 'fixed', note = '${NOTE}', fixed_at = ${now} WHERE id IN (SELECT g.id FROM chat_gaps g WHERE ${OPEN});`,
+      `INSERT OR IGNORE INTO setup (key, done_at) VALUES ('${KEY}', ${now});`,
+    ]);
+    console.log(`챗봇 개선 완료(잡담방 비밀번호) ${n}건`);
+  }
+}
