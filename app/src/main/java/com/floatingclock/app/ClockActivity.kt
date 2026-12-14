@@ -632,8 +632,7 @@ class ClockActivity : AppCompatActivity() {
     }
 
     /**
-     * v1.5 에 잠깐 있던 화면 인식 기능을 없앴으므로, 그때 폰에 남은 캡처 그림, 규칙, 설정값을 지운다.
-     * 아이모 운영 정책상 게임 화면을 읽는 기능은 넣지 않는다. (CLAUDE.md 참고)
+     * 예전 판이 폰에 남긴 그림, 규칙, 설정값을 지운다.
      */
     private fun removeOldScreenWatchData() {
         runCatching { File(filesDir, "snapshot.png").delete() }

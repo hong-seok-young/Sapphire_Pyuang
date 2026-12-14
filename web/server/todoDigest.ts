@@ -2,7 +2,7 @@
 // 공식 이벤트·공지 글 하나를 Claude 가 읽고 기간 안에 챙길 일만 짧게 뽑는다. 글마다 한 번만 하고(원문이 바뀌면 다시) 표 official_todo 에 둔다.
 // 정리하는 곳이 둘이라 여기 하나로 둔다: scripts/digest-official.mjs (GitHub Actions, 시간 제한 없음, 주로 여기서)와
 // 서버 functions/api/todo/digest.ts (To do 화면이 아직 정리 안 된 새 글을 볼 때). 제작자 요청: AI 는 비용보다 품질 (가장 좋은 모델, 높은 effort).
-// 공식 홈페이지의 공개 글을 읽을 뿐 게임은 읽지 않는다 (CLAUDE.md 게임 안전 규칙). Node 가 타입을 지우고 그대로 읽으므로 상대 경로 import 는 두지 않는다.
+// 공식 홈페이지의 공개 글을 읽을 뿐 게임은 읽지 않는다. Node 가 타입을 지우고 그대로 읽으므로 상대 경로 import 는 두지 않는다.
 import Anthropic from "@anthropic-ai/sdk";
 
 export const DIGEST_MODEL = "claude-opus-5-5";

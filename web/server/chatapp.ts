@@ -322,7 +322,7 @@ export async function appContext(env: Env, me: User, question: string, now = Dat
         `${o.wants ? ` · ${o.side === "sell" ? "살래요" : "팔래요"} ${o.wants}명` : ""}${o.note ? ` · "${oneLine(o.note)}"` : ""}` +
         `${o.owner === me.id && wantBy.get(o.id)?.length ? ` · 명단: ${wantBy.get(o.id)!.join("; ")}` : ""} · ${when(o.created_at)}`,
     );
-    parts.push(section("골드 거래: 올라와 있는 글 (현금 거래는 게임 운영정책상 계정 정지 위험이 있다)", lines));
+    parts.push(section("골드 거래: 올라와 있는 글", lines));
   }
 
   // ---------- 의뢰소 ----------

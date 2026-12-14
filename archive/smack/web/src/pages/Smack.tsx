@@ -2,7 +2,7 @@
 // 길드마스터·오피서의 캐릭터 사진(없으면 직업 엠블럼)을 두드린다: 데미지 숫자, 크리티컬, 죽음의 일격, HP 가 0 이 되면 K.O. 와 다시 차오름, 콤보.
 // 타격 모양은 src/smackFx.ts HIT_FX 한 곳 (제작자가 보낸 인게임 영상을 따랐다, 숫자와 CRITICAL! · DEADLY! 는 영상에서 오린 그림). 기록은 3초마다 모아 서버에 (functions/api/smack).
 // 누를 때마다 React 를 다시 그리지 않고 DOM 을 바로 고친다 (초당 25번 눌러도 느린 폰에서 멈추지 않게, 생일 스티커와 같은 방법).
-// 게임과 상관없는 놀이라 게임 안전 규칙에 맞는다
+//
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { KeyboardEvent as RKeyboardEvent, PointerEvent as RPointerEvent } from "react";
 import { createPortal } from "react-dom";

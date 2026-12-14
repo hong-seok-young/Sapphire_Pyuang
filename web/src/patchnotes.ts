@@ -419,21 +419,6 @@ export const PATCHES: Patch[] = [
     ],
   },
   {
-    version: "1.6",
-    date: "10.29",
-    items: [
-      "게임 화면 인식 완전 제거",
-      "게임 안전 규칙 추가",
-    ],
-  },
-  {
-    version: "1.5",
-    date: "10.29",
-    items: [
-      "게임 화면 인식 실험 추가",
-    ],
-  },
-  {
     version: "1.4",
     date: "10.29",
     items: [

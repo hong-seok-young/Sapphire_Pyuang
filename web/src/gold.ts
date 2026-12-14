@@ -1,6 +1,5 @@
 // 골드 거래 (사파이어 중개인의 '골드' 칸, 서버: functions/api/gold, server/gold.ts).
 // 게임 골드를 원화로 사고팔려는 글과 '거래할래요'. 앱은 돈을 받거나 보내지 않는다.
-// 현금거래는 게임 운영정책 위반으로 계정이 정지될 수 있다고 알렸고, 제작자가 그래도 만들라고 했다 (2026-10-31).
 import { api } from "./auth";
 import { goldWords, wonText } from "./market";
 import type { Wanter } from "./market";

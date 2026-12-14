@@ -1,5 +1,5 @@
 // POST /api/fix/:id/shots (본문: 그림, content-type) -> 접수에 스샷 한 장 (쓴 사람, 접수하고 1시간 안, 3장까지)
-// 길드원이 갤러리에서 직접 고른 그림만 받는다 (앱은 화면을 찍지 않는다, CLAUDE.md 게임 안전 규칙)
+// 길드원이 갤러리에서 직접 고른 그림만 받는다 (앱은 화면을 찍지 않는다)
 import { NEED_LOGIN, currentUser, json } from "../../../../server/auth";
 import type { Env } from "../../../../server/auth";
 import { SHOTS_MAX, SHOT_MAX_BYTES, loadFix, ownsFix } from "../../../../server/fix";

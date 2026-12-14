@@ -121,7 +121,7 @@ class Prefs(context: Context) {
         get() = sp.getString("auto_update_failed", null)
         set(v) = sp.edit().putString("auto_update_failed", v).apply()
 
-    /** 없앤 기능(v1.5 화면 인식)이 남긴 설정값 정리 */
+    /** 예전 설정값 정리 */
     fun removeLegacyKeys() {
         sp.edit().remove("show_capture_btn").remove("cap_btn_x").remove("cap_btn_y").apply()
     }

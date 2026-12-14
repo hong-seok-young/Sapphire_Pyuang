@@ -4,7 +4,7 @@
 // 배경 지우기 AI(cutout/index.ts, BiRefNet)는 캐릭터에 붙은 바닥 물체, 뒤의 동상, 꽃, 이름표를 같이 남긴다.
 // 원래 스샷과 배경을 지운 결과를 Claude 가 보고, 캐릭터가 아닌 것마다 그 안쪽에 점(remove), 캐릭터의 각 부분에 점(keep)을 찍는다.
 // 화면(AvatarMaker.tsx)이 그 점에서 색 경계를 따라 퍼져서(geodesic) 캐릭터가 아닌 덩어리만 지운다.
-// 길드원이 갤러리에서 직접 고른 자기 캐릭터 스샷을 화면에서 자른 것만 받는다 (앱은 화면을 찍지 않는다. CLAUDE.md 게임 안전 규칙).
+// 길드원이 갤러리에서 직접 고른 자기 캐릭터 스샷을 화면에서 자른 것만 받는다 (앱은 화면을 찍지 않는다).
 // 그림은 저장하지 않는다. 못 하면 빈 목록 (화면은 배경 지우기 결과를 그대로 쓴다)
 import Anthropic from "@anthropic-ai/sdk";
 import { NEED_LOGIN, currentUser, json, readJson } from "../../../server/auth";

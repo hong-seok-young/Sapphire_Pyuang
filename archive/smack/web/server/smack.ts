@@ -1,6 +1,6 @@
 // 운영진 때리기 (개발 요청 #10, 현금술사 님 신청·길마 결재, 제작자 2026-11-09 '우선 나한테만 보이게, 알아서 만들고'):
 // 길드원이 스트레스를 풀게 길드마스터·오피서의 캐릭터를 두드린다. 화면 src/pages/Smack.tsx, 효과 src/smackFx.ts, API functions/api/smack.
-// 기록은 때린 사람(캐릭터)마다 맞은 운영진마다 한 줄 (D1 smack_stats, 지우지 않음). 게임과 상관없는 놀이라 게임 안전 규칙에 맞는다
+// 기록은 때린 사람(캐릭터)마다 맞은 운영진마다 한 줄 (D1 smack_stats, 지우지 않음).
 import type { Env, Role, User } from "./auth";
 import { TEST_IDS } from "./auth";
 

@@ -1,7 +1,7 @@
 // To do (제작자 요청 2026-11-01): 이벤트를 안 읽어도 본인 직업·레벨에 맞는 할 일. 서버는 공식 글에서 뽑아 둔 이벤트 할 일(official_todo)과
 // 체크한 것(todo_checks)을 준다. 길드 출석·길드 임무·인던 같은 늘 하는 일은 화면이 위키 자료로 만든다 (src/todo.ts).
 // 체크는 그 주기 안에서만 남는다: 매일(d)은 한국 시간 0시, 매주(w)는 목요일 오전 10시(server/week.ts), 한 번(o)은 계속.
-// 사용자가 직접 누르는 체크일 뿐 게임은 읽지 않는다 (CLAUDE.md 게임 안전 규칙).
+// 사용자가 직접 누르는 체크일 뿐 게임은 읽지 않는다.
 import { TEST_IDS } from "./auth";
 import type { Env } from "./auth";
 import { weekStart } from "./week";

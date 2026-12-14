@@ -2,7 +2,7 @@
 // 중요한 표가 그림으로만 있어서 챗봇이 못 읽었다). 그림 하나를 Claude 가 표·글자 그대로 옮겨 D1 official_img 에 두고(주소마다 한 번, 같은 그림을 쓰는 글끼리 같이 쓴다),
 // 글마다 본문 글자 속 그림 자리에 ⟦그림 N⟧ 을 넣은 것을 official_rich 에 둔다. 챗봇은 둘을 합쳐 읽는다 (server/official.ts officialContext).
 // 옮기기는 GitHub Actions 가 한다 (scripts/read-official-images.mjs: 30분마다 공식 소식을 받은 뒤, 배포 때). 사람이 직접 확인한 글(비공개 자료 공식/그림글.json)은 AI 보다 먼저.
-// 공식 홈페이지의 공개 글을 읽을 뿐 게임은 읽지 않는다 (CLAUDE.md 게임 안전 규칙). Node 가 타입을 지우고 그대로 읽으므로 상대 경로 import 는 두지 않는다.
+// 공식 홈페이지의 공개 글을 읽을 뿐 게임은 읽지 않는다. Node 가 타입을 지우고 그대로 읽으므로 상대 경로 import 는 두지 않는다.
 
 /** official_rich 를 만든 방법의 판. 바꾸면 모든 글을 다시 만든다 (그림 글자는 그대로 둔다) */
 export const RICH_V = "1";

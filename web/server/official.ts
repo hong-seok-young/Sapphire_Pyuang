@@ -1,6 +1,6 @@
 // 컴투스 공식 소식 (제작자 요청 2026-11-01): withhive.com 아이모 공지사항·점검·이벤트를 D1 official_news 에 받아 둔 것
 // (scripts/fetch-official.mjs, 30분마다). 화면 목록(functions/api/official.ts)과 챗봇 자료(functions/api/chat)가 쓴다.
-// 공식 홈페이지의 공개 글을 읽을 뿐 게임은 읽지 않는다 (CLAUDE.md 게임 안전 규칙).
+// 공식 홈페이지의 공개 글을 읽을 뿐 게임은 읽지 않는다.
 import type { Env } from "./auth";
 import { slangOf, withImages } from "./officialImages";
 import { UPSERT_SQL, notImo, rowOf, srcOf, upsertValues } from "./officialText";

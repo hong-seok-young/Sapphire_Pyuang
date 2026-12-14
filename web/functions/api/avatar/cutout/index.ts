@@ -1,7 +1,7 @@
 // POST /api/avatar/cutout (본문: 자른 캐릭터 그림 JPEG/PNG) -> 배경을 지운 PNG (제작자 요청: 캐릭터 사진 AI 오려내기)
 // Cloudflare 이미지 변환의 배경 지우기(segment=foreground, BiRefNet)를 쓴다. 변환은 주소로 그림을 읽으므로
 // 그림을 잠깐 D1 cutout_tmp 에 두고 아무도 못 맞힐 주소(/api/avatar/cutout/:id)로 읽힌 뒤 바로 지운다.
-// 길드원이 갤러리에서 직접 고른 자기 캐릭터 스샷을 화면에서 자른 것만 받는다 (앱은 화면을 찍지 않는다. CLAUDE.md 게임 안전 규칙)
+// 길드원이 갤러리에서 직접 고른 자기 캐릭터 스샷을 화면에서 자른 것만 받는다 (앱은 화면을 찍지 않는다)
 import { NEED_LOGIN, currentUser, json } from "../../../../server/auth";
 import type { Env } from "../../../../server/auth";
 
