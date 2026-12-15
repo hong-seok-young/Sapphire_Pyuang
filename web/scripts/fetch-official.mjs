@@ -8,6 +8,9 @@
 // (Node 가 타입을 지우고 읽는다: node --experimental-strip-types). 원문이 그대로면 쓰지 않는다 (src).
 // withhive 는 한국 밖에서 부르면 한국 전용 글(원스토어 프로모션, 국내 콜라보 등)을 빼고 준다. GitHub 서버와 Cloudflare 서버는 모두 한국 밖으로 잡혀서,
 // 한국 전용 글은 한국 PC에서 --save 로 비공개 자료 저장소(자료/공식/소식.json)에 받아 두고 배포가 --load 로 넣는다 (공식 확률과 같은 길).
+// 2026-12-15 (제작자 '너가 클라우드에서 못함?'): 목록에는 빠져도 글 하나를 여는 주소(POST /api/notice/detail, 글 번호·종류)는 한국 밖에서도 한국 전용 글을 준다.
+// 그래서 받을 때마다 지난번 끝 번호(setup 'official_probed') 뒤로 목록에 없던 번호를 종류(E, N, C, I, D)마다 열어 보고 아이모 글이면 넣는다 (probeHidden).
+// 번호는 withhive 전체 게임이 같이 쓴다 (다른 게임 글은 Fail). 이제 한국 PC 는 없어도 된다.
 //   node scripts/fetch-official.mjs          최근 것만 (쪽마다 30개)
 //   node scripts/fetch-official.mjs --all    모든 쪽
 //   node scripts/fetch-official.mjs --local  로컬 D1 에 (시험용)
@@ -124,6 +127,55 @@ async function fetchRows(all) {
   return out;
 }
 
+/** 글 하나 (POST /api/notice/detail). 아이모 글이 아니거나 종류가 다르면 null */
+async function fetchDetail(id, type) {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      const res = await fetch("https://withhive.com/api/notice/detail", {
+        method: "POST",
+        headers: {
+          "content-type": "application/x-www-form-urlencoded; charset=UTF-8",
+          "x-requested-with": "XMLHttpRequest",
+          accept: "application/json",
+          cookie: "language=ko",
+        },
+        body: `noticeId=${id}&type=${type}&text=&gameIndex=${GAME}`,
+        signal: AbortSignal.timeout(20_000),
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const info = (await res.json())?.data?.info;
+      return info && Number(info.gameIndex) === GAME && Number(info.noticeId) === id ? info : null;
+    } catch (e) {
+      if (attempt >= 3) return null;
+      await sleep(2000 * attempt);
+    }
+  }
+}
+
+/** 목록에 없던 번호(한국 전용 글)를 from 다음부터 to 까지 열어 본다. known: 이미 아는 번호 */
+async function probeHidden(from, to, known) {
+  const ids = [];
+  for (let id = from + 1; id <= to; id++) if (!known.has(id)) ids.push(id);
+  const out = [];
+  let next = 0;
+  async function worker() {
+    while (next < ids.length) {
+      const id = ids[next++];
+      for (const type of ["E", "N", "C", "I", "D"]) {
+        const info = await fetchDetail(id, type);
+        if (info) {
+          out.push(rowOf(info, type === "E" ? "event" : "notice"));
+          break;
+        }
+        await sleep(120);
+      }
+    }
+  }
+  await Promise.all(Array.from({ length: 6 }, worker));
+  console.log(`목록에 없던 번호 ${ids.length}개를 열어 보고 ${out.length}개를 찾았어요`);
+  return out;
+}
+
 if (saveTo) {
   const rows = await fetchRows(true);
   writeFileSync(saveTo, JSON.stringify({ savedAt: new Date().toISOString(), rows }, null, 0) + "\n");
@@ -141,6 +193,7 @@ runFile(CREATE + "\n");
 }
 let all = false;
 let found;
+let probedTo = 0;
 // 받은 때: 파일이면 그 파일을 저장한 때 (그 뒤에 새로 받아 고친 글을 덮지 않게, server/officialText.ts UPSERT_SQL)
 let now = Date.now();
 if (loadFrom) {
@@ -152,6 +205,20 @@ if (loadFrom) {
   const count = Number(parseJson(wrangler("d1", "execute", DB, where, ...PERSIST, "--json", "--command", "SELECT COUNT(*) AS n FROM official_news"))[0]?.results?.[0]?.n ?? 0);
   all = process.argv.includes("--all") || count === 0;
   found = await fetchRows(all);
+  // 한국 전용 글: 지난번 끝 번호 뒤로 목록에 없던 번호를 하나씩 (처음은 한국 PC 파일의 마지막 글 다음부터)
+  if (!process.argv.includes("--no-probe") && found.length) {
+    const top = Math.max(...found.map((r) => r.id));
+    const last = Number(parseJson(wrangler("d1", "execute", DB, where, ...PERSIST, "--json", "--command", "SELECT done_at AS n FROM setup WHERE key = 'official_probed'"))[0]?.results?.[0]?.n ?? 0);
+    const from = last || Number(arg("--probe-from") || 95994);
+    const known = new Set(
+      (parseJson(wrangler("d1", "execute", DB, where, ...PERSIST, "--json", "--command", `SELECT id FROM official_news WHERE id > ${from}`))[0]?.results ?? []).map((r) => r.id),
+    );
+    for (const r of found) known.add(r.id);
+    if (top > from) {
+      found = found.concat(await probeHidden(from, top, known));
+      probedTo = top;
+    }
+  }
 }
 // 아이모가 대상이 아닌 컴투스 공통 점검 글은 넣지 않는다 (server/officialText.ts notImo)
 const statements = found.filter((r) => Number.isInteger(r?.id) && r.title && !notImo(r.title, r.body ?? "")).map((r) => upsert(r, now));
@@ -170,4 +237,5 @@ for (const s of statements) {
 }
 if (chunk.length) runFile(chunk.join("\n") + "\n");
 if (!loadFrom) runFile(`INSERT OR REPLACE INTO setup (key, done_at) VALUES ('official_checked', ${now});\n`);
+if (probedTo) runFile(`INSERT OR REPLACE INTO setup (key, done_at) VALUES ('official_probed', ${probedTo});\n`);
 console.log(`공식 소식 ${statements.length}개를 맞췄어요 (${loadFrom ? "한국 PC에서 받아 둔 것" : all ? "모든 쪽" : "최근 것"})`);
