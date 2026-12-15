@@ -16,7 +16,7 @@ export const officialUrl = (kind: string, id: number) => `https://withhive.com/$
 export const OFFICIAL_ASK =
   /점검|패치|업데이트|공지|이벤트|쿠폰|공홈|공식|출시|신규|보상|장애|오류|버그|임시|정기|콜라보|프로모션|포인트백|원스토어|시즌|오픈|컴투스|운영정책|신캐|신직업|코스튬|패키지|상자|소식|뉴스|교환|재료|퀘스트|NPC|npc|사용처|용도/;
 /** 제목 찾기에 쓰지 않는 묻는 말 */
-export const ASK_WORD = /^(언제|어디|뭐|무엇|무슨|어떤|어떻게|알려|알려줘|있어|있나|있냐|했어|해요|인가|이번|다음|지금|오늘|내일|최근|요즘|공식|공지|소식|정보|내용|관련|아이모|사용처|용도|쓰임|쓰는|쓰나|써요|써야|어디다|어디서|어디에|주나|주는|받나|받는|얻나|얻는|구하|모으|모아)/;
+export const ASK_WORD = /^(대해|대해서|대한|설명|정리|언제|어디|뭐|무엇|무슨|어떤|어떻게|알려|알려줘|있어|있나|있냐|했어|해요|인가|이번|다음|지금|오늘|내일|최근|요즘|공식|공지|소식|정보|내용|관련|아이모|사용처|용도|쓰임|쓰는|쓰나|써요|써야|어디다|어디서|어디에|주나|주는|받나|받는|얻나|얻는|구하|모으|모아)/;
 
 interface Row {
   id: number;
@@ -62,7 +62,9 @@ export async function officialContext(env: Env, question: string): Promise<strin
       .map((w) => w.replace(/(은|는|이|가|을|를|에|의|도|로|으로|에서|에게|한테|께|부터|까지|처럼|보다|이나|이랑|랑|하고|만|요|야|좀)$/, ""))
       .filter((w) => w.length >= 2 && !ASK_WORD.test(w));
   const slang = slangOf(question);
-  const words = [...new Set([...toWords(question).slice(0, 6), ...toWords(slang)])].slice(0, 12);
+  // 은어 풀이의 쉼표로 나눈 여러 낱말 이름('툴레의 정수', '경험치 버프 2종')은 통째로도 찾는다 (낱말로만 쪼개면 '정수'·'버프'가 엉뚱한 글에 걸린다)
+  const phrases = slang.split(/\s*,\s*/).filter((s) => /\S\s+\S/.test(s));
+  const words = [...new Set([...toWords(question).slice(0, 6), ...phrases, ...toWords(slang)])].slice(0, 14);
   const asked = OFFICIAL_ASK.test(question) || !!slang;
   if (!asked && !words.length) return "";
   const { results } = await env.DB.prepare("SELECT id, kind, type, title, start_date, end_date FROM official_news ORDER BY id DESC").all<Row>();
@@ -71,16 +73,24 @@ export async function officialContext(env: Env, question: string): Promise<strin
   // 질문 낱말이 본문이나 그림 글자에 나오는 글 (낱말 12개까지). 그림 글자는 한 번만 훑어서 글로 모은다 (D1 무료 한도: 읽는 줄 수를 적게)
   const inBody = new Map<number, number>();
   if (words.length) {
-    const hit = (col: string) => words.map((_, i) => `(instr(${col}, ?${i + 1}) > 0)`);
+    // 띄어쓰기는 빼고 견준다 ('수인의주화' = '수인의 주화', '이노티아워' = '이노티아 워')
+    const hit = (col: string) => words.map((_, i) => `(instr(replace(${col}, ' ', ''), ?${i + 1}) > 0)`);
     const rows = await env.DB.prepare(
       `WITH g AS (SELECT key, ${hit("text").map((h, i) => `${h} AS g${i}`).join(", ")} FROM official_img WHERE text != '' AND (${hit("text").join(" OR ")})), ` +
         `gi AS (SELECT r.id, ${words.map((_, i) => `MAX(g.g${i}) AS g${i}`).join(", ")} FROM official_rich r, json_each(r.keys) k JOIN g ON g.key = k.value GROUP BY r.id) ` +
-        `SELECT n.id, ${hit("COALESCE(r.text, n.body)").map((h, i) => `(${h} OR COALESCE(gi.g${i}, 0)) AS h${i}`).join(", ")} ` +
+        `SELECT n.id, ${hit("COALESCE(r.text, n.body)").map((h, i) => `(${h} OR COALESCE(gi.g${i}, 0)) AS h${i}, COALESCE(gi.g${i}, 0) AS p${i}, ` +
+          `MIN(5, (length(replace(COALESCE(r.text, n.body), ' ', '')) - length(replace(replace(COALESCE(r.text, n.body), ' ', ''), ?${i + 1}, ''))) / length(?${i + 1})) AS c${i}`).join(", ")} ` +
         `FROM official_news n LEFT JOIN official_rich r ON r.id = n.id LEFT JOIN gi ON gi.id = n.id WHERE ${words.map((_, i) => `h${i}`).join(" OR ")}`,
     )
-      .bind(...words)
+      .bind(...words.map((w) => w.replace(/\s+/g, "")))
       .all<Record<string, number>>();
-    for (const r of rows.results) inBody.set(r.id, words.filter((_, i) => r[`h${i}`]).length);
+    // 든 낱말 수 x2 + 본문에 나온 횟수(낱말마다 5번까지) / 2 + 그림 속 표에 든 낱말 (챗봇 개선 2026-12-15: '툴레' 를 물었는데 한 번 스친 글 셋이
+    // 판매 표가 든 패치노트를 밀어냈다. 같은 낱말이 여러 번, 표 그림에 나오는 글이 그 이야기를 하는 글이다)
+    // 드문 낱말일수록 무겁게 (여러 글에 나오는 '버프'·'경험치'보다 몇 글에만 나오는 '툴레의 정수'가 그 이야기다)
+    const df = words.map((_, i) => rows.results.filter((r) => r[`h${i}`]).length);
+    const idf = df.map((d) => Math.log((results.length + 1) / (d + 1)) + 0.1);
+    for (const r of rows.results)
+      inBody.set(r.id, words.reduce((n, _, i) => n + (r[`h${i}`] ? idf[i] * (2 + (r[`c${i}`] || 0) / 2 + (r[`p${i}`] ? 1 : 0)) : 0), 0));
   }
   // 진행 중인지: 공식 목록에는 이벤트 끝나는 날이 비어 있어서, To do 정리(official_todo)가 글에서 읽은 끝나는 때를 쓴다. 정리 전이면 올린 지 3주 안
   const untilOf = new Map(
@@ -92,15 +102,20 @@ export async function officialContext(env: Env, question: string): Promise<strin
     r.kind === "event" &&
     (r.end_date ? r.end_date.slice(0, 10) >= today : untilOf.has(r.id) ? (untilOf.get(r.id) ?? 0) > Date.now() : (r.start_date ?? "") >= threeWeeks);
   const picks: Row[] = [];
-  const add = (r: Row | undefined) => r && !picks.some((p) => p === r || sameEvent(p.title, r.title)) && picks.length < 3 && picks.push(r);
+  const add = (r: Row | undefined) => r && !picks.some((p) => p === r || sameEvent(p.title, r.title)) && picks.length < 5 && picks.push(r);
   if (/점검/.test(question)) add(results.find((r) => r.type === "C"));
   if (/패치|업데이트/.test(question)) add(results.find((r) => /패치노트/.test(r.title)));
-  // 점수: 제목에 든 낱말 x3 + 본문·그림에 든 낱말, 진행 중인 이벤트 +2, 최근 80개 +1. 같으면 새 글
+  // 점수: 제목에 든 낱말(드문 것일수록) + 본문·그림에 든 낱말, 진행 중인 이벤트 +2, 최근 80개 +1. 같으면 새 글
+  const flat = (s: string) => s.replace(/\s+/g, "");
+  const titleIdf = words.map((w) => Math.log((results.length + 1) / (results.filter((r) => flat(r.title).includes(flat(w))).length + 1)) + 0.1);
   const scored = results
     .map((r) => {
-      const title = words.filter((w) => r.title.includes(w)).length * 3;
+      const title = words.reduce((n, w, i) => n + (flat(r.title).includes(flat(w)) ? 3 * (titleIdf[i] ?? 1) : 0), 0);
       const body = inBody.get(r.id) ?? 0;
-      return { r, n: title + body + (title + body && ongoing(r) ? 2 : 0) + (title + body && recent.has(r.id) ? 1 : 0) };
+      // 새 글일수록 조금 더 (같은 콘텐츠를 여러 번 안내했으면 최근 안내가 지금 규칙이다): 두 달 안 +2, 반년 안 +1
+      const age = r.start_date ? (Date.now() - Date.parse(r.start_date)) / 86_400_000 : 9999;
+      const fresh = age < 60 ? 2 : age < 180 ? 1 : 0;
+      return { r, n: title + body + (title + body && ongoing(r) ? 2 : 0) + (title + body && recent.has(r.id) ? 1 : 0) + (title + body ? fresh : 0) };
     })
     .filter((x) => x.n > 0)
     .sort((a, b) => b.n - a.n || b.r.id - a.r.id);

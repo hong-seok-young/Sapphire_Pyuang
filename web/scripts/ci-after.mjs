@@ -399,3 +399,26 @@ function runSql(lines) {
     console.log(`챗봇 개선 완료(툴레) ${n}건`);
   }
 }
+
+// 챗봇 개선 완료 2026-12-15 둘째 (제작자 '이벤트 공지사항 등 싹 다 긁어모아서 챗봇이 대답하게', '개선되는 거 있으면 챗봇 개선도'): 공식 글 고르기(server/official.ts officialContext)를
+// 드문 낱말일수록 무겁게(idf)·나온 횟수·그림 속 표·띄어쓰기 무시·최근 글 가산·5개까지로. 공식 글로 답이 나오는 #93(재설정의 부적 → NPC 케이트 교환) #162(또봉이 콜라보 쿠폰) #195(이노티아 워). setup 'gap_fix_official_20261215'
+{
+  const KEY = "gap_fix_official_20261215";
+  const done = queryFirst(`SELECT 1 AS d FROM setup WHERE key = '${KEY}'`)?.d;
+  if (!done) {
+    const now = Date.now();
+    const NOTE = "이제 공식 공지·이벤트 글로 답해요";
+    const OPEN = `g.status = 'open' AND g.id IN (93, 162, 195)`;
+    const n = queryFirst(`SELECT COUNT(*) AS n FROM chat_gaps g WHERE ${OPEN}`)?.n ?? 0;
+    runSql([
+      "INSERT INTO alerts (user_id, kind, text, link, created_at) " +
+        `SELECT g.user_id, 'chat_fixed', '챗봇이 개선됐어요. 물어봤던 “' || substr(replace(replace(g.question, char(10), ' '), char(13), ' '), 1, 40) || '” · ${NOTE}', ` +
+        "CASE WHEN EXISTS (SELECT 1 FROM chat_threads t WHERE t.id = g.thread_id AND t.user_id = g.user_id) THEN '#/chat/' || g.thread_id || '?again=' || g.id ELSE '#/chat' END, " +
+        `${now} FROM chat_gaps g WHERE ${OPEN} AND NOT EXISTS (SELECT 1 FROM users u WHERE u.id = g.user_id AND u.role = 'developer') ` +
+        "AND COALESCE((SELECT p.enabled FROM alert_prefs p WHERE p.user_id = g.user_id AND p.kind = 'chat_fixed'), 1) = 1;",
+      `UPDATE chat_gaps SET status = 'fixed', note = '${NOTE}', fixed_at = ${now} WHERE id IN (SELECT g.id FROM chat_gaps g WHERE ${OPEN});`,
+      `INSERT OR IGNORE INTO setup (key, done_at) VALUES ('${KEY}', ${now});`,
+    ]);
+    console.log(`챗봇 개선 완료(공식 글) ${n}건`);
+  }
+}
