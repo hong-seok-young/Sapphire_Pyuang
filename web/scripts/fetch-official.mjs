@@ -142,8 +142,10 @@ async function fetchDetail(id, type) {
         body: `noticeId=${id}&type=${type}&text=&gameIndex=${GAME}`,
         signal: AbortSignal.timeout(20_000),
       });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const info = (await res.json())?.data?.info;
+      // 없는 글·다른 게임·종류가 틀리면 HTTP 501 에 resultCode 5000 이 온다: 다시 묻지 않는다
+      const body = await res.json().catch(() => null);
+      if (!body) throw new Error(`HTTP ${res.status}`);
+      const info = body?.data?.info;
       return info && Number(info.gameIndex) === GAME && Number(info.noticeId) === id ? info : null;
     } catch (e) {
       if (attempt >= 3) return null;
