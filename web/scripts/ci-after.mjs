@@ -376,3 +376,26 @@ function runSql(lines) {
     console.log(`챗봇 개선 완료(2026-12-14) ${n}건`);
   }
 }
+
+// 챗봇 개선 완료 2026-12-15 (제작자 '툴레가 뭔지 이벤트 싹 다 뒤져서 챗봇 개선해'): '툴레' = 툴레의 정수 I·II (경험치 50% 30일 x 2, 무도가 출시 한정판).
+// 자료 제공/툴레의_정수.md, 은어 표(src/chat.ts·server/officialImages.ts SLANG), 지시문(server/chatPrompt.ts). 열린 '툴레' 질문(장비 이름 빼고)을 닫고 알림. setup 'gap_fix_thule_20261215'
+{
+  const KEY = "gap_fix_thule_20261215";
+  const done = queryFirst(`SELECT 1 AS d FROM setup WHERE key = '${KEY}'`)?.d;
+  if (!done) {
+    const now = Date.now();
+    const NOTE = "툴레(툴레의 정수 I·II)를 알려 드려요";
+    const OPEN = `g.status = 'open' AND g.question LIKE '%툴레%' AND g.question NOT LIKE '%툴레의도복%' AND g.question NOT LIKE '%툴레의장%' AND g.question NOT LIKE '%툴레의 모자%'`;
+    const n = queryFirst(`SELECT COUNT(*) AS n FROM chat_gaps g WHERE ${OPEN}`)?.n ?? 0;
+    runSql([
+      "INSERT INTO alerts (user_id, kind, text, link, created_at) " +
+        `SELECT g.user_id, 'chat_fixed', '챗봇이 개선됐어요. 물어봤던 “' || substr(replace(replace(g.question, char(10), ' '), char(13), ' '), 1, 40) || '” · ${NOTE}', ` +
+        "CASE WHEN EXISTS (SELECT 1 FROM chat_threads t WHERE t.id = g.thread_id AND t.user_id = g.user_id) THEN '#/chat/' || g.thread_id || '?again=' || g.id ELSE '#/chat' END, " +
+        `${now} FROM chat_gaps g WHERE ${OPEN} AND NOT EXISTS (SELECT 1 FROM users u WHERE u.id = g.user_id AND u.role = 'developer') ` +
+        "AND COALESCE((SELECT p.enabled FROM alert_prefs p WHERE p.user_id = g.user_id AND p.kind = 'chat_fixed'), 1) = 1;",
+      `UPDATE chat_gaps SET status = 'fixed', note = '${NOTE}', fixed_at = ${now} WHERE id IN (SELECT g.id FROM chat_gaps g WHERE ${OPEN});`,
+      `INSERT OR IGNORE INTO setup (key, done_at) VALUES ('${KEY}', ${now});`,
+    ]);
+    console.log(`챗봇 개선 완료(툴레) ${n}건`);
+  }
+}
