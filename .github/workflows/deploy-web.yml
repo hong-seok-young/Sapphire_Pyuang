@@ -133,7 +133,7 @@ jobs:
       - name: Official news (Korea snapshot)
         working-directory: web
         run: |
-          node --experimental-strip-types scripts/fetch-official.mjs || echo "::warning::공식 소식을 새로 받지 못했어요"
+          node --experimental-strip-types scripts/fetch-official.mjs --no-probe || echo "::warning::공식 소식을 새로 받지 못했어요"
           if [ -f "../자료/공식/소식.json" ]; then node --experimental-strip-types scripts/fetch-official.mjs --load "../자료/공식/소식.json"; fi
 
       # 챗봇(functions/api/chat.ts)의 Claude API 키를 Cloudflare Pages 비밀값으로 넣는다. 없으면 챗봇은 '준비 중'이라고 답한다
