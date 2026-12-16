@@ -92,6 +92,10 @@ export async function deleteAccountData(env: Env, user: { id: string; main_id: s
     // 의뢰소: 기다리던 내 수락은 포기로 (받은 것은 기록으로 남긴다)
     env.DB.prepare("UPDATE request_offers SET status = 'giveup' WHERE user_id = ? AND status = 'pledged'").bind(user.id),
     env.DB.prepare("DELETE FROM delete_requests WHERE user_id = ?").bind(user.id),
+    // 부주의뢰함: 모집 중인 내 의뢰와 내 지원·부주러 등록은 지운다. 성사된 의뢰와 그 부주일지는 기록으로 남는다
+    env.DB.prepare("DELETE FROM buju_offers WHERE user_id = ? OR req_id IN (SELECT id FROM buju_reqs WHERE user_id = ? AND status IN ('open', 'closed'))").bind(user.id, user.id),
+    env.DB.prepare("DELETE FROM buju_reqs WHERE user_id = ? AND status IN ('open', 'closed')").bind(user.id),
+    env.DB.prepare("DELETE FROM buju_workers WHERE user_id = ?").bind(user.id),
     // 길드 던전: 파티에서 빼고, 파티장이었으면 먼저 들어온 사람에게 넘긴다 (아무도 없으면 파티를 지운다)
     env.DB.prepare("DELETE FROM gd_members WHERE user_id = ?").bind(user.id),
     env.DB.prepare(

@@ -1,0 +1,35 @@
+/* 부주의뢰함 (pages/Buju.tsx). 목록·폼은 중개인·의뢰소의 mk-* 를 같이 쓴다 */
+.bj-tabs { margin-top: 4px; }
+.bj-new {
+  display: block; width: 100%; margin: 0 0 10px; padding: 10px; font: inherit; font-size: 14px; font-weight: 700;
+  color: var(--edge); background: var(--gold, #ffc35c); border: var(--px) solid var(--edge); box-shadow: 0 var(--px) 0 var(--edge); cursor: pointer;
+}
+.bj-new:active { transform: translateY(1px); }
+.bj-new-on { color: var(--text); background: var(--panel); }
+.bj-form { margin-bottom: 10px; }
+.bj-kinds, .bj-jobs { margin-bottom: 0; }
+.bj-inline { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.bj-inline > .mk-input { flex: 1 1 0; min-width: 0; }
+.bj-inline > .bj-lv { flex: 0 0 48px; }
+.bj-inline > em { flex: none; font-style: normal; font-size: 12px; color: var(--muted); white-space: nowrap; }
+.bj-hint { color: var(--muted); font-size: 11px; }
+.bj-sub { font-weight: 400; font-size: 11px; color: var(--muted); }
+.bj-tag { margin-left: 6px; padding: 0 4px; font-style: normal; font-size: 10px; color: var(--edge); background: #8fd3ff; }
+.bj-detail { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.bj-facts { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 10px; margin: 0; font-size: 12px; }
+.bj-facts dt { color: var(--muted); }
+.bj-facts dd { margin: 0; min-width: 0; }
+.bj-offer { flex-wrap: wrap; }
+.bj-offer-price { font-size: 11px; color: var(--gold, #ffc35c); }
+.bj-apply { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.bj-book { display: block; text-align: center; text-decoration: none; }
+.bj-me { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; padding: 10px 12px; }
+.bj-me > span { display: grid; min-width: 0; }
+.bj-me small { color: var(--muted); font-size: 11px; }
+.bj-worker { display: grid; grid-template-columns: minmax(0, 1fr); gap: 3px; padding: 8px 10px; }
+.bj-worker-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
+.bj-worker-head > small { color: var(--muted); font-size: 11px; }
+.bj-done { margin-left: auto; font-size: 11px; color: var(--gold, #ffc35c); }
+.bj-worker-line { font-size: 11px; color: var(--muted); }
+.bj-review { font-size: 11px; color: #9fe3b8; }
+.bj-books .mk-row { text-decoration: none; color: inherit; }

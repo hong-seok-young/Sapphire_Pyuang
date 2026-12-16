@@ -4,7 +4,7 @@
 // 개발 요청(📮)은 윈도우처럼 파란 우체통, 길드원 관리(👥)는 회색으로 바꾼다. 라이선스는 public/icons/emoji/LICENSE.txt.
 //
 //   npm pack @iconify-json/fluent-emoji-flat && tar -xzf iconify-json-fluent-emoji-flat-*.tgz   (아무 폴더에서)
-//   node scripts/make_emoji_icons.mjs <그 폴더>/package/icons.json
+//   node scripts/make_emoji_icons.mjs <그 폴더>/package/icons.json [이름,이름]   (이름을 주면 그 그림만 새로 만든다)
 //
 // 새 칸에 이모지를 쓰면 src/emojiIcons.ts 의 EMOJI 에 더하고 이 스크립트를 다시 돌린다 (EMOJI 표를 읽는다).
 import { createRequire } from "node:module";
@@ -26,7 +26,7 @@ const iconsPath = process.argv[2];
 if (!iconsPath) throw new Error("icons.json 경로를 주세요 (@iconify-json/fluent-emoji-flat)");
 const set = JSON.parse(readFileSync(iconsPath, "utf8"));
 const src = readFileSync(join(here, "..", "src", "emojiIcons.ts"), "utf8");
-const table = [...src.matchAll(/"([^"]+)":\s*"([a-z0-9-]+)"/g)].map((m) => m[2]);
+const table = (process.argv[3] ? process.argv[3].split(",") : [...src.matchAll(/"([^"]+)":\s*"([a-z0-9-]+)"/g)].map((m) => m[2]));
 
 mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();

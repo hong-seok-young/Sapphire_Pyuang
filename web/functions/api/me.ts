@@ -5,7 +5,7 @@ import { NEED_LOGIN, currentUser, json, meInfo, renewSession } from "../../serve
 import type { Env } from "../../server/auth";
 import { grantRentDonation } from "../../server/donate";
 import { dexBackupAsk } from "../../server/dexBackup";
-import { canUseDiary, diaryTitle } from "../../server/diary";
+import { canUseDiary, diaryTitle, isDevPerson, personIds } from "../../server/diary";
 
 export const onRequestGet: PagesFunction<Env> = async ({ request, env, waitUntil }) => {
   const me = await currentUser(env, request);
@@ -16,8 +16,22 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env, waitUntil
   const [renewed, info] = await Promise.all([renewSession(env, request), meInfo(env, me)]);
   // 도감 완료 체크 백업을 기다리는 사람 (server/dexBackup.ts, 명단에 있을 때만 읽는다)
   const ids = info.characters?.map((c) => c.id) ?? [me.id];
-  const ask = await dexBackupAsk(env, ids).catch(() => false);
+  // 부주일지 수 (의뢰마다 성사되면 그 둘만, 앱개발자는 모두): 있으면 홈에 '부주일지' 칸 (server/diary.ts bookOf)
+  const [ask, books] = await Promise.all([
+    dexBackupAsk(env, ids).catch(() => false),
+    isDevPerson(env, me)
+      .then((dev) =>
+        env.DB.prepare(
+          "SELECT COUNT(*) AS n FROM buju_reqs WHERE worker IS NOT NULL AND status IN ('doing', 'done')" +
+            (dev ? "" : " AND (user_id IN (SELECT value FROM json_each(?1)) OR worker IN (SELECT value FROM json_each(?1)))"),
+        )
+          .bind(...(dev ? [] : [JSON.stringify(personIds(me))]))
+          .first<{ n: number }>()
+          .then((r) => ({ n: r?.n ?? 0, dev })),
+      )
+      .catch(() => ({ n: 0, dev: false })),
+  ]);
   // 비공개 일지를 보는 사람에게만 표시를 붙인다 (다른 사람에게는 칸이 있는지도 모르게, server/diary.ts)
-  const extra = { ...(ask ? { dexBackupAsk: true } : {}), ...(canUseDiary(env, me) ? { diary: diaryTitle(env) } : {}) };
+  const extra = { ...(ask ? { dexBackupAsk: true } : {}), ...(canUseDiary(env, me) ? { diary: diaryTitle(env) } : {}), ...(books.n > 0 || books.dev ? { bujuBooks: books.n } : {}) };
   return json({ ...info, ...extra }, 200, renewed ? { "set-cookie": renewed } : {});
 };

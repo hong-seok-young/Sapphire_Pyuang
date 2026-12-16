@@ -1356,3 +1356,81 @@ CREATE TABLE IF NOT EXISTS diary_online (
   is_on INTEGER NOT NULL DEFAULT 0,
   at INTEGER NOT NULL
 );
+
+-- 부주의뢰함 (server/buju.ts, 화면 pages/Buju.tsx): 캐릭터를 대신 키워 줄 사람(부주러)을 구하는 의뢰. 앱은 게임에 아무것도 보내지 않고 게임 계정 정보 칸도 없다.
+-- 캐릭터는 내 캐릭터(char_mine 1, 직업·레벨은 그때 프로필) 또는 직접 적은 캐릭터(앱에 없어도). 상태 open 모집 중 · doing 진행 중 · done 완료 · closed 내림
+CREATE TABLE IF NOT EXISTS buju_reqs (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id TEXT NOT NULL,
+  char_name TEXT NOT NULL,
+  char_mine INTEGER NOT NULL DEFAULT 0,
+  job TEXT,
+  level INTEGER,
+  exp REAL,
+  goal_lv INTEGER,
+  goal_exp REAL,
+  hours REAL,
+  place TEXT,
+  goal TEXT,
+  times TEXT,
+  price_kind TEXT NOT NULL DEFAULT 'deal',
+  price INTEGER,
+  note TEXT,
+  status TEXT NOT NULL DEFAULT 'open',
+  worker TEXT,
+  matched_at INTEGER,
+  done_at INTEGER,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS buju_reqs_user ON buju_reqs (user_id);
+CREATE INDEX IF NOT EXISTS buju_reqs_worker ON buju_reqs (worker);
+CREATE INDEX IF NOT EXISTS buju_reqs_at ON buju_reqs (created_at);
+-- 지원: 부주러가 한마디와 희망 단가로 (한 의뢰에 한 사람 한 번)
+CREATE TABLE IF NOT EXISTS buju_offers (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  req_id INTEGER NOT NULL,
+  user_id TEXT NOT NULL,
+  note TEXT,
+  price_kind TEXT,
+  price INTEGER,
+  created_at INTEGER NOT NULL,
+  UNIQUE (req_id, user_id)
+);
+CREATE INDEX IF NOT EXISTS buju_offers_at ON buju_offers (created_at);
+-- 부주러 등록: 할 수 있는 직업, 가능한 시간, 기본 단가, 한마디. 새 의뢰 알림을 받는다
+CREATE TABLE IF NOT EXISTS buju_workers (
+  user_id TEXT PRIMARY KEY,
+  jobs TEXT,
+  times TEXT,
+  price_kind TEXT NOT NULL DEFAULT 'deal',
+  price INTEGER,
+  note TEXT,
+  updated_at INTEGER NOT NULL
+);
+-- 의뢰자 후기 한 줄 (끝난 의뢰마다 하나)
+CREATE TABLE IF NOT EXISTS buju_reviews (
+  req_id INTEGER PRIMARY KEY,
+  by_user TEXT NOT NULL,
+  worker TEXT NOT NULL,
+  text TEXT NOT NULL,
+  at INTEGER NOT NULL
+);
+-- 의뢰마다의 부주일지 (diary_runs·diary_settles 의 book = 의뢰 번호, 비공개 일지는 0): 레벨 단가와 접속 토글
+CREATE TABLE IF NOT EXISTS diary_book_rates (
+  book INTEGER NOT NULL,
+  level INTEGER NOT NULL,
+  per_pct REAL,
+  per_hour REAL,
+  test_pct REAL,
+  updated_by TEXT,
+  updated_at INTEGER NOT NULL,
+  PRIMARY KEY (book, level)
+);
+CREATE TABLE IF NOT EXISTS diary_book_online (
+  book INTEGER NOT NULL,
+  who TEXT NOT NULL,
+  is_on INTEGER NOT NULL DEFAULT 0,
+  at INTEGER NOT NULL,
+  PRIMARY KEY (book, who)
+);

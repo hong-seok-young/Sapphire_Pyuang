@@ -12,6 +12,7 @@ import {
 } from "../ui";
 import { VERSION } from "../patchnotes";
 import { useEffect, useState } from "react";
+import type { ReactNode } from "react";
 import type {
   MouseEvent as ReactMouseEvent,
   PointerEvent as ReactPointerEvent,
@@ -276,6 +277,8 @@ function Tiles({ me, tiles }: { me: Me; tiles: LaunchItem[] }) {
  */
 /** 비공개 일지 칸 (launcher ITEMS 에 넣지 않는다) */
 const DIARY_TILE: LaunchItem = { key: "diary", title: "일지", to: "#/diary", icon: "📜", match: ["diary"] };
+/** 부주일지 칸 (부주의뢰함에서 성사된 의뢰가 있는 사람과 앱개발자만, /api/me 의 bujuBooks. launcher ITEMS 에 넣지 않는다) */
+const BOOK_TILE: LaunchItem = { key: "bujubook", title: "부주일지", to: "#/bujubook", icon: "📒", match: ["bujubook"] };
 
 function HomeGrid({
   me,
@@ -300,33 +303,55 @@ function HomeGrid({
   // 비공개 일지 칸 (보는 사람만, server/diary.ts): 배치에 넣지 않고(배치는 서버에 저장되고 사용 기록에 남아서) 명예의 전당 칸 바로 뒤에 끼워 그린다
   // (제작자 2026-11-24 '명예 전당 다음에'. 명예의 전당이 홈에 없으면 마지막 칸 뒤). 뒤 칸들은 한 칸씩 밀려 보일 뿐 배치는 그대로. 편집 중에는 숨긴다
   const hallAt = slots.findIndex((t) => shown(t) && t.key === "hall");
-  const diary = !!me.diary && !editing ? (hallAt >= 0 ? hallAt + 1 : last + 1) : -1;
+  const at = hallAt >= 0 ? hallAt + 1 : last + 1;
+  // 부주일지 칸 (부주의뢰함에서 성사된 의뢰마다, 제작자 2026-12-16 '그들만의 부주일지 버튼, 물론 나는 항상 보이게'): 비공개 일지 칸 바로 뒤에 같은 식으로
+  const extras: ReactNode[] = editing
+    ? []
+    : [
+        ...(me.diary
+          ? [
+              <a key="diary" className="tile" href="#/diary" draggable={false} data-notap>
+                <span className="tile-icon">
+                  <TileIcon t={DIARY_TILE} />
+                </span>
+                <FitLine className="tile-title" text={me.diary ?? DIARY_TILE.title} wrap={false} />
+                {diaryOn.length > 0 ? (
+                  <span className="tile-corner tile-corner-on">
+                    <span>{diaryOn.join(" · ")}</span>
+                    <span>접속 중</span>
+                  </span>
+                ) : (
+                  <span className="tile-corner tile-corner-off">
+                    <span>오프라인</span>
+                  </span>
+                )}
+              </a>,
+            ]
+          : []),
+        ...(me.bujuBooks !== undefined
+          ? [
+              <a key="bujubook" className="tile" href="#/bujubook" draggable={false} data-notap>
+                <span className="tile-icon">
+                  <TileIcon t={BOOK_TILE} />
+                </span>
+                <FitLine className="tile-title" text={BOOK_TILE.title} wrap={false} />
+                {me.bujuBooks > 0 && (
+                  <span className="tile-corner">
+                    <span>{me.bujuBooks}개</span>
+                  </span>
+                )}
+              </a>,
+            ]
+          : []),
+      ];
   const used = Math.min(last + 1, MAX_SLOTS);
-  const rows = Math.ceil((used + (diary >= 0 ? 1 : 0)) / COLS) + (editing ? 1 : 0);
-  const n = Math.min(rows * COLS, MAX_SLOTS + (diary >= 0 ? 1 : 0));
+  const rows = Math.ceil((used + extras.length) / COLS) + (editing ? 1 : 0);
+  const n = Math.min(rows * COLS, MAX_SLOTS + extras.length);
   return (
     <nav className="tiles home-tiles" data-zone="grid">
       {Array.from({ length: n }, (_, j) => {
-        if (j === diary)
-          return (
-            <a key="diary" className="tile" href="#/diary" draggable={false} data-notap>
-              <span className="tile-icon">
-                <TileIcon t={DIARY_TILE} />
-              </span>
-              <FitLine className="tile-title" text={me.diary ?? DIARY_TILE.title} wrap={false} />
-              {diaryOn.length > 0 ? (
-                <span className="tile-corner tile-corner-on">
-                  <span>{diaryOn.join(" · ")}</span>
-                  <span>접속 중</span>
-                </span>
-              ) : (
-                <span className="tile-corner tile-corner-off">
-                  <span>오프라인</span>
-                </span>
-              )}
-            </a>
-          );
-        const i = diary >= 0 && j > diary ? j - 1 : j;
+        if (j >= at && j < at + extras.length) return extras[j - at];
+        const i = j >= at + extras.length ? j - extras.length : j;
         const t = slots[i];
         return shown(t) ? (
           <TileCell

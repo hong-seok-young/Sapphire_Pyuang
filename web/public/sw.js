@@ -13,6 +13,8 @@ const KIND_TITLE = {
   gold_want: "💰 골드 · 거래 신청",
   request: "📜 의뢰소",
   request_new: "📜 의뢰소 · 새 의뢰",
+  buju: "🤝 부주의뢰함",
+  buju_new: "🤝 부주의뢰함 · 새 의뢰",
   talk: "💬 토론방",
   board: "📋 게시판 · 댓글",
   board_notice: "📢 게시판",

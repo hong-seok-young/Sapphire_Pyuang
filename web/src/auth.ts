@@ -78,6 +78,8 @@ export interface Me {
   dexBackupAsk?: boolean;
   /** 비공개 일지를 보는 사람만: 그 이름 (server/diary.ts) */
   diary?: string;
+  /** 부주일지 수 (부주의뢰함에서 성사된 의뢰마다, 앱개발자는 모두): 있으면(앱개발자는 0 이어도) 홈에 '부주일지' 칸 */
+  bujuBooks?: number;
 }
 
 /** 같은 사람의 캐릭터 하나 (부캐 묶기, 제작자 요청 2026-11-01) */

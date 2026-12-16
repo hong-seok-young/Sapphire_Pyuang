@@ -95,6 +95,8 @@ export const TITLE_EN: Record<string, string> = {
   "시세 동향": "MARKET TREND",
   "도감 계산기": "DEX CALC",
   "개발 요청": "DEV REQUEST",
+  "부주의뢰함": "BUJU BOARD",
+  "부주일지": "BUJU LOG",
   건의함: "SUGGESTION BOX",
   "확률 시뮬레이터": "LUCK SIMULATOR",
   장비대여: "EQUIPMENT RENTAL",
@@ -212,7 +214,7 @@ export function TopBar({
       {right ?? (
         <span className="topbar-right">
           {/* 비공개 일지 화면에는 접수 단추를 두지 않는다 (접수는 운영진이 보고 화면 주소가 붙는다, server/diary.ts) */}
-          {!location.hash.startsWith("#/diary") && <FixButton />}
+          {!/^#\/(diary|bujubook)(?:$|[/?])/.test(location.hash) && <FixButton />}
           {star}
           {!location.hash.startsWith("#/alerts") && (
             <Bell className="topbar-me" size={18} />

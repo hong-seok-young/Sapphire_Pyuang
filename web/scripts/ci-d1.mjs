@@ -89,6 +89,7 @@ wrangler("d1", "execute", DB, "--remote", "--yes", "--file=schema.sql");
 const ADDED_COLUMNS = [
   ["sessions", "via", "TEXT"],
   ["diary_runs", "rate", "REAL"], ["diary_runs", "memo", "TEXT"], ["diary_runs", "fixed", "REAL"], ["diary_settles", "who", "TEXT"],
+  ["diary_runs", "book", "INTEGER NOT NULL DEFAULT 0"], ["diary_settles", "book", "INTEGER NOT NULL DEFAULT 0"],
   ["profiles", "exp", "INTEGER"], ["listings", "options", "TEXT"], ["profiles", "guild", "TEXT"],
   ["listings", "mode", "TEXT NOT NULL DEFAULT 'sale'"], ["listings", "ends_at", "INTEGER"], ["listing_wants", "offer", "INTEGER"],
   ["listing_talk", "parent_id", "INTEGER"],

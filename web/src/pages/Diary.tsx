@@ -55,6 +55,11 @@ interface Settle {
   share?: string | null;
 }
 interface Data {
+  /** 일지 번호 (0 = 비공개 일지) · 이름 · 시간제 단가 (server/diary.ts Book) */
+  book?: number;
+  title?: string;
+  hgWon?: number | null;
+  hgLabel?: string;
   /** 본주 (기록 사이 비는 구간 = 본주가 직접 한 구간) */
   owner?: string;
   /** 같이 하는 사람마다 지금 본주 캐릭터에 들어가 있는지 (접속 토글, 기록과 상관없다) */
@@ -95,11 +100,16 @@ function fillGap(from: number, to: number, others: { who: string; from: number; 
 }
 const pct = (n: number) => (n > 0 ? "+" : "") + n.toFixed(3) + "%";
 const hm = (t: string) => t.split(":").slice(0, 2).join(":");
-const shotUrl = (id: number) => `/api/diary/shots/${id}`;
+/** 지금 보는 일지 (0 = 비공개 일지, 1 이상 = 부주의뢰함의 의뢰마다 부주일지). 한 화면에 일지 하나라 DiaryPage 가 정한다 */
+let BOOK = 0;
+/** 일지 API 주소에 book 을 붙인다 */
+const dp = (path: string) => (BOOK ? `${path}${path.includes("?") ? "&" : "?"}book=${BOOK}` : path);
+const shotUrl = (id: number) => dp(`/api/diary/shots/${id}`);
 
 /** 그 레벨의 1%당 원 (모르면 null) */
 function perPct(rates: Rate[], level: number): number | null {
-  const r = rates.find((x) => x.level === level);
+  // level 0 = 부주일지의 기본 단가 (그 레벨 단가가 없을 때, 서버 server/diary.ts 와 같은 셈)
+  const r = rates.find((x) => x.level === level) ?? rates.find((x) => x.level === 0);
   if (!r) return null;
   if (r.per_pct !== null && r.per_pct > 0) return r.per_pct;
   if (r.per_hour !== null && r.per_hour > 0 && r.test_pct !== null && r.test_pct > 0) return r.per_hour / r.test_pct;
@@ -122,8 +132,10 @@ function valueOf(r: Span, rates: Rate[]): number | null {
   }
   return sum;
 }
-/** 헌팅그라운드 사냥은 시간당 7,500원 (제작자 2026-11-26 7,000원, 2026-12-10 7,500원으로. 서버 server/diary.ts HG_WON) */
-const HG_WON = 7500;
+/** 헌팅그라운드 사냥은 시간당 7,500원 (제작자 2026-11-26 7,000원, 2026-12-10 7,500원으로. 서버 server/diary.ts HG_WON).
+ * 부주일지는 의뢰 단가가 시간당이면 그 금액으로 '시간제', 아니면 시간 칸이 없다 (서버가 hgWon·hgLabel 로 준다, DiaryPage 가 정함) */
+let HG_WON: number | null = 7500;
+let HG_LABEL = "헌팅그라운드";
 /** 헌그 시간 글자 (625 -> '10분 25초', 초 단위, 제작자 2026-12-07 '헌그 사냥은 초 단위로') */
 const hgTime = (sec: number) => {
   const h = Math.floor(sec / 3600);
@@ -132,18 +144,18 @@ const hgTime = (sec: number) => {
   return [h ? `${h}시간` : "", m ? `${m}분` : "", s ? `${s}초` : ""].filter(Boolean).join(" ") || "0초";
 };
 /** 헌그 금액 (초 단위, 원 반올림) */
-const hgWon = (sec: number) => Math.round((sec * HG_WON) / 3600);
+const hgWon = (sec: number) => Math.round((sec * (HG_WON ?? 0)) / 3600);
 /** 남은 시간 글자 (14400 -> '04:00:00') */
 const clockText = (sec: number) => `${String(Math.floor(sec / 3600)).padStart(2, "0")}:${String(Math.floor((sec % 3600) / 60)).padStart(2, "0")}:${String(sec % 60).padStart(2, "0")}`;
 /** 헌그 메모, 남은 시간을 적었으면 같이 남겨 두어 고칠 때 다시 채운다 */
 const hgMemo = (sec: number, clock?: string | null) =>
-  `헌팅그라운드 사냥 ${hgTime(sec)}${clock ? ` · 남은 시간 ${clock}` : ""} · 시간당 ${won(HG_WON)}원으로 정산`;
+  `${HG_LABEL === "헌팅그라운드" ? "헌팅그라운드 사냥" : "시간제 부주"} ${hgTime(sec)}${clock ? ` · 남은 시간 ${clock}` : ""} · 시간당 ${won(HG_WON ?? 0)}원으로 정산`;
 /** 메모에 남긴 남은 시간 [시작, 끝] */
 const memoClock = (m?: string | null): [string, string] => {
   const x = /남은 시간 (\d+:\d{2}:\d{2}) → (\d+:\d{2}:\d{2})/.exec(m ?? "");
   return x ? [x[1], x[2]] : ["", ""];
 };
-const isHgMemo = (m?: string | null) => !!m && m.startsWith("헌팅그라운드 사냥");
+const isHgMemo = (m?: string | null) => !!m && (m.startsWith("헌팅그라운드 사냥") || m.startsWith("시간제 부주"));
 /** 이 줄이 헌그 줄이면 몇 초 (메모의 시간 글자, 없으면 금액으로, 아니면 null) */
 function hgSeconds(r: Run): number | null {
   if (isHgMemo(r.memo)) {
@@ -152,6 +164,7 @@ function hgSeconds(r: Run): number | null {
     const sec = n(/(\d+)시간/) * 3600 + n(/(\d+)분/) * 60 + n(/(\d+)초/);
     if (sec > 0) return sec;
   }
+  if (!HG_WON) return null;
   if (r.fixed && r.fixed > 0) return Math.max(1, Math.round((r.fixed / HG_WON) * 3600));
   if (isHgMemo(r.memo) && r.rate) return Math.max(1, Math.round(((gainOf(r) * r.rate) / HG_WON) * 3600));
   return null;
@@ -168,7 +181,11 @@ function clockSec(v: string): number | null {
   return null;
 }
 /** 헌그 시간 적기 (시간 · 분 · 초, 처음 1시간) + 남은 시간 시작 · 끝으로 적기: 끄면 null */
-function HgPick({
+function HgPick(props: Parameters<typeof HgPickInner>[0]) {
+  // 시간제 단가가 없는 일지(1%당·협의 부주일지)는 칸을 그리지 않는다
+  return HG_WON ? <HgPickInner {...props} /> : null;
+}
+function HgPickInner({
   seconds,
   set,
   from = "",
@@ -240,7 +257,7 @@ function HgPick({
             put(h || "1", m || "0", sc || "0");
           }}
         />
-        <span>헌팅그라운드 (시간당 {won(HG_WON)}원)</span>
+        <span>{HG_LABEL} (시간당 {won(HG_WON ?? 0)}원)</span>
       </label>
       {seconds !== null && (
         <div className="dy-hg-h">
@@ -270,18 +287,26 @@ const lastRun = (runs: Run[]) =>
   runs.reduce<Run | undefined>((best, r) => (!best || posOf(r.lv_to, r.exp_to) > posOf(best.lv_to, best.exp_to) ? r : best), undefined);
 const runValue = (r: Run, rates: Rate[]) => (r.settle_id !== null ? r.won : valueOf(r, rates));
 
-export function DiaryPage({ me }: { me: Me }) {
-  const title = me.diary || "일지";
-  const [data, setData] = useState<Data | null>(null);
+export function DiaryPage({ me, book = 0 }: { me: Me; book?: number }) {
+  BOOK = book;
+  const [data, setData0] = useState<Data | null>(null);
+  const setData = (d: Data) => {
+    // 시간제 단가는 일지마다 (부주일지는 의뢰 단가가 시간당일 때만)
+    HG_WON = d.hgWon === undefined ? 7500 : d.hgWon;
+    HG_LABEL = d.hgLabel ?? "헌팅그라운드";
+    setData0(d);
+  };
+  const title = book ? (data?.title ?? "부주일지") : me.diary || "일지";
   const [error, setError] = useState("");
   const [adding, setAdding] = useState(false);
   const [pick, setPick] = useEntryState<string>("diary.who", "");
   const load = () =>
-    api<Data>("/api/diary")
+    api<Data>(dp("/api/diary"))
       .then((d) => {
         setData(d);
         setError("");
-        if (d.partners) setDiaryOn(d.partners.filter((p) => p.on).map((p) => p.who));
+        // 홈 일지 칸의 접속 표시는 비공개 일지만
+        if (d.partners && !book) setDiaryOn(d.partners.filter((p) => p.on).map((p) => p.who));
       })
       .catch((e: Error) => setError(e.message));
   useEffect(() => {
@@ -382,7 +407,7 @@ function OpenRuns({ who, workers, runs, others, rates, owner, onChange }: { who:
     }
     setBusy(true);
     setErr("");
-    api("/api/diary/settle", "POST", { who })
+    api(dp("/api/diary/settle"), "POST", { who })
       .then(() => {
         setSure(false);
         onChange();
@@ -524,7 +549,7 @@ function RunDetail({ r, workers, editable, onChange }: { r: Run; workers: string
       window.setTimeout(() => setSure(false), 3000);
       return;
     }
-    void api(`/api/diary/runs/${r.id}`, "DELETE").then(onChange).catch(() => undefined);
+    void api(dp(`/api/diary/runs/${r.id}`), "DELETE").then(onChange).catch(() => undefined);
   };
   return (
     <div className="dy-detail">
@@ -652,7 +677,7 @@ function EditRun({ r, workers, onCancel, onSaved }: { r: Run; workers: string[];
         : wasHg
           ? { memo: null }
           : { rate: r.rate };
-    api(`/api/diary/runs/${r.id}`, "PUT", { day: r.day, ...s, t_from: a.time, t_to: b.time, ...extra, ...(who !== r.author ? { who } : {}) })
+    api(dp(`/api/diary/runs/${r.id}`), "PUT", { day: r.day, ...s, t_from: a.time, t_to: b.time, ...extra, ...(who !== r.author ? { who } : {}) })
       .then(onSaved)
       .catch((e: Error) => setErr(e.message));
   };
@@ -760,7 +785,7 @@ function NewRun({
     urls.current.push(url);
     const p: Shot = { blob, url, at: file.lastModified || Date.now(), read: "wait", v: sideOf(null, null, null) };
     try {
-      const r = await api<{ level: number | null; exp: number | null; time: string | null; hg?: string | null }>("/api/diary/read", "POST", {
+      const r = await api<{ level: number | null; exp: number | null; time: string | null; hg?: string | null }>(dp("/api/diary/read"), "POST", {
         image: { type: blob.type, data: await toB64(blob) },
       });
       return { ...p, read: r.level !== null && r.exp !== null ? "ok" : "fail", v: sideOf(r.level, r.exp, r.time), hg: r.hg ?? null };
@@ -868,12 +893,12 @@ function NewRun({
     const day = kstDay(b.at > now - 30 * 86_400_000 && b.at <= now + 60_000 ? b.at : now);
     let id = 0;
     try {
-      ({ id } = await api<{ id: number }>("/api/diary/runs", "POST", { who, day, ...span, t_from: a.v.time, t_to: b.v.time, ...(hg !== null && hg > 0 ? { memo: hgMemo(hg, clock) } : {}) }));
+      ({ id } = await api<{ id: number }>(dp("/api/diary/runs"), "POST", { who, day, ...span, t_from: a.v.time, t_to: b.v.time, ...(hg !== null && hg > 0 ? { memo: hgMemo(hg, clock) } : {}) }));
       for (const [side, p] of [
         ["from", a],
         ["to", b],
       ] as const) {
-        const res = await fetch(`/api/diary/runs/${id}/shot?side=${side}`, {
+        const res = await fetch(dp(`/api/diary/runs/${id}/shot?side=${side}`), {
           method: "PUT",
           credentials: "same-origin",
           headers: { ...apiHeaders(false), "content-type": p.blob!.type },
@@ -883,7 +908,7 @@ function NewRun({
       }
       onSaved();
     } catch (e) {
-      if (id) void api(`/api/diary/runs/${id}`, "DELETE").catch(() => undefined);
+      if (id) void api(dp(`/api/diary/runs/${id}`), "DELETE").catch(() => undefined);
       setErr(e instanceof Error ? e.message : "올리지 못했어요");
     } finally {
       setBusy(false);
@@ -975,16 +1000,19 @@ function NewRun({
 }
 
 /** 레벨마다 1% 단가 (1%당 원, 또는 1시간 금액 ÷ 1시간 시험 %) */
-function Rates({ rates, onChange }: { rates: Rate[]; onChange: () => void }) {
-  const [open, setOpen] = useState(rates.length === 0);
+function Rates({ rates: all, onChange }: { rates: Rate[]; onChange: () => void }) {
+  // level 0 = 부주일지의 기본 단가 (의뢰 단가, 레벨 단가가 없는 레벨에 쓴다. 서버 server/diary.ts readRates)
+  const base = all.find((r) => r.level === 0);
+  const rates = all.filter((r) => r.level > 0);
+  const [open, setOpen] = useState(all.length === 0);
   const [adding, setAdding] = useState("");
   // '5%에 5,000원' 처럼 (1시간 시험으로 정한 단가는 '4.499%에 7,000원')
-  const summary = rates.map((r) => {
+  const summary = [...(base?.per_pct ? [`기본 1%당 ${won(base.per_pct)}원`] : [])].concat(rates.map((r) => {
     const p = perPct(rates, r.level);
     if (p === null) return `Lv.${r.level} ?`;
     if (!(r.per_pct && r.per_pct > 0) && r.per_hour && r.test_pct) return `Lv.${r.level} ${r.test_pct}%에 ${won(r.per_hour)}원`;
     return `Lv.${r.level} 5%에 ${won(p * 5)}원`;
-  });
+  }));
   return (
     <section className="dy-box">
       <button className="dy-box-head dy-fold" onClick={() => setOpen(!open)} aria-expanded={open}>
@@ -1004,7 +1032,7 @@ function Rates({ rates, onChange }: { rates: Rate[]; onChange: () => void }) {
               className="pill"
               disabled={!adding || rates.some((r) => r.level === Number(adding))}
               onClick={() => {
-                void api("/api/diary/rates", "PUT", { level: Number(adding), per_pct: 1000 }).then(() => {
+                void api(dp("/api/diary/rates"), "PUT", { level: Number(adding), per_pct: base?.per_pct ?? 1000 }).then(() => {
                   setAdding("");
                   onChange();
                 });
@@ -1029,7 +1057,7 @@ function RateRow({ r, onChange }: { r: Rate; onChange: () => void }) {
   const tn = numOr(t);
   const per = mode === "pct" ? numOr(p) : hn !== null && tn !== null && tn > 0 ? hn / tn : null;
   const save = () =>
-    api("/api/diary/rates", "PUT", mode === "pct" ? { level: r.level, per_pct: numOr(p) } : { level: r.level, per_hour: hn, test_pct: tn })
+    api(dp("/api/diary/rates"), "PUT", mode === "pct" ? { level: r.level, per_pct: numOr(p) } : { level: r.level, per_hour: hn, test_pct: tn })
       .then(() => {
         setMsg("저장했어요");
         onChange();
@@ -1104,7 +1132,7 @@ function Settles({
       window.setTimeout(() => setSure(false), 3000);
       return;
     }
-    void api(`/api/diary/settle?who=${encodeURIComponent(who)}`, "DELETE").then(() => {
+    void api(dp(`/api/diary/settle?who=${encodeURIComponent(who)}`), "DELETE").then(() => {
       setSure(false);
       onChange();
     });
@@ -1172,7 +1200,7 @@ function SendSheet({ s, onMade }: { s: Settle; onMade: () => void }) {
     if (url) return copy(url);
     setBusy(true);
     setMsg("");
-    api<{ url: string }>("/api/diary/share", "POST", { settle: s.id })
+    api<{ url: string }>(dp("/api/diary/share"), "POST", { settle: s.id })
       .then((r) => {
         setUrl(r.url);
         copy(r.url);
@@ -1218,14 +1246,14 @@ function OnlineBar({ owner, partners, meAs, onChange }: { owner?: string; partne
     const before = partners;
     const next = partners.map((p) => (p.who === meAs ? { ...p, on, at: Date.now() } : p));
     onChange(next);
-    setDiaryOn(next.filter((p) => p.on).map((p) => p.who));
+    if (!BOOK) setDiaryOn(next.filter((p) => p.on).map((p) => p.who));
     setBusy(true);
     setErr("");
     try {
-      await api("/api/diary/online", "POST", { on });
+      await api(dp("/api/diary/online"), "POST", { on });
     } catch (e) {
       onChange(before);
-      setDiaryOn(before.filter((p) => p.on).map((p) => p.who));
+      if (!BOOK) setDiaryOn(before.filter((p) => p.on).map((p) => p.who));
       setErr((e as Error).message);
     } finally {
       setBusy(false);

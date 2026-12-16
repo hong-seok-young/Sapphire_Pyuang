@@ -17,6 +17,9 @@ export const ALERT_KINDS = {
   gold_want: true,
   request: true,
   request_new: true,
+  // 부주의뢰함 (server/buju.ts, 개발 중): 내 의뢰에 지원·맡김·완료·후기, 등록한 부주러에게 새 의뢰
+  buju: true,
+  buju_new: true,
   talk: true,
   account: true,
   shop: true,

@@ -3,8 +3,8 @@
 // 토큰을 모르면 404. 사용 기록에 남지 않는다 (/api 밖이라 사용 기록 미들웨어를 안 거친다).
 import type { Env } from "../../server/auth";
 import { blobBytes } from "../../server/auth";
-import { diaryOwner, fillGap, perPct, unitAt } from "../../server/diary";
-import type { Rate } from "../../server/diary";
+import { BOOK_SQL, bujuBook, fillGap, perPct, privateBook, readRates, unitAt } from "../../server/diary";
+import type { BujuBookRow, Rate } from "../../server/diary";
 
 interface Row {
   id: number;
@@ -53,7 +53,9 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env, params })
   const parts = ([] as string[]).concat(params.path ?? []);
   const token = parts[0] ?? "";
   if (!/^[\w-]{16,40}$/.test(token)) return NOT();
-  const share = await env.DB.prepare("SELECT settle_id FROM diary_shares WHERE token = ?").bind(token).first<{ settle_id: number }>();
+  const share = await env.DB.prepare("SELECT h.settle_id AS settle_id, s.book AS book FROM diary_shares h JOIN diary_settles s ON s.id = h.settle_id WHERE h.token = ?")
+    .bind(token)
+    .first<{ settle_id: number; book: number }>();
   if (!share) return NOT();
 
   // 사진: 그 정산의 기록 것만
@@ -72,9 +74,13 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env, params })
   }
   if (parts.length !== 1) return NOT();
 
-  const [settle, rateRows, runs, shots, others] = await Promise.all([
+  // 비공개 일지(0) 또는 의뢰마다의 부주일지 (server/diary.ts)
+  const bookRow = share.book ? await env.DB.prepare(BOOK_SQL).bind(share.book).first<BujuBookRow>() : null;
+  if (share.book && !bookRow) return NOT();
+  const book = bookRow ? bujuBook(bookRow) : privateBook(env, null);
+  const [settle, rates, runs, shots, others] = await Promise.all([
     env.DB.prepare("SELECT id, at, runs, sum, carry_in, pay, carry_out FROM diary_settles WHERE id = ?").bind(share.settle_id).first<Settle>(),
-    env.DB.prepare("SELECT level, per_pct, per_hour, test_pct FROM diary_rates").all<Rate>(),
+    readRates(env, book),
     env.DB.prepare(
       "SELECT id, day, lv_from, exp_from, t_from, lv_to, exp_to, t_to, won, rate, fixed, memo FROM diary_runs WHERE settle_id = ? ORDER BY day, lv_from, exp_from, id",
     )
@@ -85,9 +91,9 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env, params })
       .all<{ id: number; run_id: number; side: string }>(),
     // 다른 사람 기록 (기록 사이 빈 구간이 그 사람 것이면 본주가 아니라 그 사람으로)
     env.DB.prepare(
-      "SELECT author, lv_from, exp_from, lv_to, exp_to FROM diary_runs WHERE author <> COALESCE((SELECT who FROM diary_settles WHERE id = ?), '')",
+      "SELECT author, lv_from, exp_from, lv_to, exp_to FROM diary_runs WHERE book = ? AND author <> COALESCE((SELECT who FROM diary_settles WHERE id = ?), '')",
     )
-      .bind(share.settle_id)
+      .bind(share.book, share.settle_id)
       .all<{ author: string; lv_from: number; exp_from: number; lv_to: number; exp_to: number }>(),
   ]);
   if (!settle) return NOT();
@@ -96,7 +102,6 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env, params })
   const total = settle.sum + settle.carry_in;
   const totalGain = runs.results.reduce((t, r) => t + gain(r), 0);
 
-  const rates = rateRows.results;
   // 이 정산에 든 레벨의 단가 (줄마다 따로 정한 단가는 그 줄에)
   const levels = [...new Set(runs.results.filter((r) => !(r.rate && r.rate > 0) && !(r.fixed && r.fixed > 0)).flatMap((r) => Array.from({ length: r.lv_to - r.lv_from + 1 }, (_, k) => r.lv_from + k)))].sort((a, b) => a - b);
   const priceRows = levels
@@ -118,7 +123,7 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env, params })
       })
       .join(" · ");
   };
-  const owner = diaryOwner(env);
+  const owner = book.owner;
   const pos = (lv: number, exp: number) => lv * 100 + exp;
   const otherSpans = others.results.map((o) => ({ who: o.author, from: pos(o.lv_from, o.exp_from), to: pos(o.lv_to, o.exp_to) }));
   const rows = runs.results

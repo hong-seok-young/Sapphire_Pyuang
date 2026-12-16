@@ -21,6 +21,7 @@ import { canManageGcoin, canUseGcoin } from "../../server/gcoin";
 import { canSeeFix } from "../../server/fix";
 import { remindIfDue } from "../../server/gdungeon";
 import { canUseDiary } from "../../server/diary";
+import { canUseBuju } from "../../server/buju";
 import { announceApp } from "../../server/appNews";
 import { announceBday } from "../../server/birthday";
 import { drainPushQueue } from "../../server/push";
@@ -101,6 +102,18 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env, waitUntil
         `WHERE o.created_at > ?1 AND r.owner IN ${MINE} AND o.user_id NOT IN ${MINE} AND o.status = 'pledged' AND r.status != 'done'`,
       floor("requests"),
     ),
+    // 부주의뢰함 (server/buju.ts, 개발 중): 다른 사람의 새 의뢰, 내 의뢰에 들어온 지원, 나에게 맡긴 의뢰를 의뢰마다 ('buju:<의뢰>')
+    ...(canUseBuju(me)
+      ? [
+          q(`SELECT 'buju:' || id AS k, 'buju' AS c, created_at AS t, NULL AS s FROM buju_reqs WHERE created_at > ?1 AND user_id NOT IN ${MINE} AND status = 'open'`, floor("buju")),
+          q(
+            `SELECT 'buju:' || o.req_id AS k, 'buju' AS c, o.created_at AS t, NULL AS s FROM buju_offers o JOIN buju_reqs r ON r.id = o.req_id ` +
+              `WHERE o.created_at > ?1 AND r.user_id IN ${MINE} AND o.user_id NOT IN ${MINE} AND r.status = 'open'`,
+            floor("buju"),
+          ),
+          q(`SELECT 'buju:' || id AS k, 'buju' AS c, matched_at AS t, NULL AS s FROM buju_reqs WHERE matched_at > ?1 AND worker IN ${MINE}`, floor("buju")),
+        ]
+      : []),
     // 개선 접수: 다른 사람이 보낸 새 접수를 접수마다 ('fixr:<접수>', 처리하는 사람만, 쪽 = 상태). 새 일이라 그 접수를 펼치면 지운다
     // (제작자 2026-11-18 '봤는데 안 사라져': 처음엔 처리할 일로 세어 열어 봐도 남았다. 색인 fix_reports_at)
     ...(fixStaffer

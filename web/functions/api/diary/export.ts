@@ -3,7 +3,7 @@
 // 공개 저장소의 실행 기록에는 아무것도 찍지 않는다 (그 작업은 비공개 저장소에서 돈다). 다른 부름은 404.
 // GET /api/diary/export -> { at, settles: [...], runs: [...] } (정산 전 줄은 지금 단가로 셈한 won)
 import type { Env } from "../../../server/auth";
-import { NOPE, UNIT, readRates, valueOf } from "../../../server/diary";
+import { NOPE, UNIT, privateBook, readRates, valueOf } from "../../../server/diary";
 import type { Run } from "../../../server/diary";
 import { verifyGithubOidc } from "../../../server/ghOidc";
 
@@ -12,9 +12,9 @@ const GH = { audience: "sapphire-diary", repository: "hong-seok-young/sapphire-i
 export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
   if (!(await verifyGithubOidc(request, GH))) return NOPE();
   const [settles, runs, rates] = await Promise.all([
-    env.DB.prepare("SELECT id, at, who, runs, sum, carry_in, pay, carry_out FROM diary_settles ORDER BY id").all(),
-    env.DB.prepare("SELECT id, author, day, lv_from, exp_from, t_from, lv_to, exp_to, t_to, rate, fixed, memo, settle_id, won FROM diary_runs ORDER BY id").all<Run & { author: string; settle_id: number | null; won: number | null }>(),
-    readRates(env),
+    env.DB.prepare("SELECT id, at, who, runs, sum, carry_in, pay, carry_out FROM diary_settles WHERE book = 0 ORDER BY id").all(),
+    env.DB.prepare("SELECT id, author, day, lv_from, exp_from, t_from, lv_to, exp_to, t_to, rate, fixed, memo, settle_id, won FROM diary_runs WHERE book = 0 ORDER BY id").all<Run & { author: string; settle_id: number | null; won: number | null }>(),
+    readRates(env, privateBook(env, null)),
   ]);
   const list = runs.results.map((r) => ({ ...r, won: r.settle_id ? r.won : Math.round((valueOf(r, rates) ?? 0) * 1000) / 1000 }));
   const open = list.filter((r) => !r.settle_id);

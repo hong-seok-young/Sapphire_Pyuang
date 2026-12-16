@@ -23,6 +23,8 @@ const ID_COLUMNS: [string, string][] = [
   ["rental_mileage", "who"], ["rental_mileage", "by_user"], ["rental_apps", "user_id"], ["rental_talk", "user_id"],
   ["dev_requests", "user_id"], ["dev_request_steps", "user_id"], ["dev_request_talk", "user_id"],
   ["fit_exercises", "user_id"], ["fit_routines", "user_id"], ["fit_workouts", "user_id"], ["fit_drafts", "user_id"], ["dex_done", "user_id"], ["user_kv", "user_id"], ["diary_entries", "author"],
+  // 부주의뢰함 (server/buju.ts). 부주일지(book 1 이상)의 기록·정산 사람 칸은 아래에 따로 (비공개 일지 book 0 은 비밀값 이름이라 건드리지 않는다)
+  ["buju_reqs", "user_id"], ["buju_reqs", "worker"], ["buju_offers", "user_id"], ["buju_workers", "user_id"], ["buju_reviews", "by_user"], ["buju_reviews", "worker"], ["diary_book_online", "who"], ["diary_book_rates", "updated_by"],
 ];
 
 export const onRequestPost: PagesFunction<Env> = async ({ request, env, params }) => {
@@ -47,6 +49,11 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env, params }
   const stmts = [
     env.DB.prepare("UPDATE users SET id = ? WHERE id = ?").bind(newId, user.id),
     ...ID_COLUMNS.map(([table, col]) => env.DB.prepare(`UPDATE ${table} SET ${col} = ? WHERE ${col} = ?`).bind(newId, user.id)),
+    // 부주의뢰함: 내 캐릭터로 올린 의뢰의 캐릭터 이름, 부주일지(book 1 이상)의 기록한 사람·정산한 사람
+    env.DB.prepare("UPDATE buju_reqs SET char_name = ? WHERE char_name = ? AND char_mine = 1").bind(newId, user.id),
+    env.DB.prepare("UPDATE diary_runs SET author = ? WHERE author = ? AND book > 0").bind(newId, user.id),
+    env.DB.prepare("UPDATE diary_settles SET who = ? WHERE who = ? AND book > 0").bind(newId, user.id),
+    env.DB.prepare("UPDATE diary_settles SET by_user = ? WHERE by_user = ? AND book > 0").bind(newId, user.id),
     // 개발 요청의 특정 인원 (JSON 글 안의 닉네임)
     env.DB.prepare("UPDATE dev_requests SET people = REPLACE(people, ?, ?) WHERE people LIKE ?").bind(
       JSON.stringify(user.id),

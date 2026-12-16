@@ -38,6 +38,8 @@ export const KEYS = [
   "fix.new",
   // 개선 접수 대화: 다른 사람이 쓴 대화를 접수마다 ('fixt:<접수>', 그 접수를 펼치면 지운다)
   "fix.talk",
+  // 부주의뢰함: 새 의뢰, 내 의뢰에 들어온 지원, 나에게 맡긴 의뢰 ('buju:<의뢰>', 그 의뢰를 펼치면 지운다)
+  "buju",
 ] as const;
 export type NewsKey = (typeof KEYS)[number];
 /** 홈 칸(launcher.ts 의 key)마다 더하는 단추들 */
@@ -50,6 +52,7 @@ const GROUPS: Record<string, string[]> = {
   rent: ["rent."],
   gcoin: ["gcoin."],
   gaps: ["fix."],
+  buju: ["buju"],
 };
 const POLL_MS = 120_000;
 /**
@@ -75,6 +78,7 @@ export const THING_KEYS: NewsKey[] = [
   "rent.staff",
   "fix.new",
   "fix.talk",
+  "buju",
 ];
 const isThingKey = (k: NewsKey) => THING_KEYS.includes(k);
 /** 글·물건 하나의 새 일: 단추, 때, 쪽(물건·골드의 sell|buy, 장비대여의 직업) */

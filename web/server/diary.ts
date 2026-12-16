@@ -58,7 +58,8 @@ export const HG_WON = 7500;
 
 /** 그 레벨의 1%당 원 (모르면 null) */
 export function perPct(rates: Rate[], level: number): number | null {
-  const r = rates.find((x) => x.level === level);
+  // level 0 = 의뢰마다의 부주일지의 기본 단가 (그 레벨 단가가 없을 때, bookRates)
+  const r = rates.find((x) => x.level === level) ?? rates.find((x) => x.level === 0);
   if (!r) return null;
   if (r.per_pct !== null && r.per_pct > 0) return r.per_pct;
   if (r.per_hour !== null && r.per_hour > 0 && r.test_pct !== null && r.test_pct > 0) return r.per_hour / r.test_pct;
@@ -122,17 +123,117 @@ export function readRun(b: Record<string, unknown>) {
   return { day, lv_from, exp_from, lv_to, exp_to, t_from: clock(b.t_from), t_to: clock(b.t_to), rate: fixed ? null : rate, fixed, memo };
 }
 
-export async function readRates(env: Env): Promise<Rate[]> {
-  const { results } = await env.DB.prepare("SELECT level, per_pct, per_hour, test_pct FROM diary_rates ORDER BY level").all<Rate>();
-  return results;
+/** 그 일지의 레벨 단가. 의뢰마다의 부주일지는 의뢰 단가가 1%당이면 level 0 줄(기본 단가)을 더한다 */
+export async function readRates(env: Env, book: Book): Promise<Rate[]> {
+  if (book.id === 0) {
+    const { results } = await env.DB.prepare("SELECT level, per_pct, per_hour, test_pct FROM diary_rates ORDER BY level").all<Rate>();
+    return results;
+  }
+  const { results } = await env.DB.prepare("SELECT level, per_pct, per_hour, test_pct FROM diary_book_rates WHERE book = ? ORDER BY level").bind(book.id).all<Rate>();
+  return book.basePct ? [{ level: 0, per_pct: book.basePct, per_hour: null, test_pct: null }, ...results] : results;
 }
 
 /** 기록·정산할 사람: 보낸 who 가 기록하는 사람이면 그 사람, 아니면 나(기록하는 사람이면), 아니면 첫 사람 */
-export function workerOf(env: Env, me: User, who: unknown): string {
-  const list = diaryWorkers(env);
+export function workerOf(book: Book, me: User, who: unknown): string {
+  const list = book.workers;
   if (typeof who === "string" && list.includes(who)) return who;
-  const mine = personOf(env, me);
-  return mine && list.includes(mine) ? mine : (list[0] ?? me.id);
+  return book.meAs && list.includes(book.meAs) ? book.meAs : (list[0] ?? me.id);
+}
+
+// ---------- 일지 하나 (book) ----------
+// 0 = 비공개 일지 (위, 비밀값으로 보는 사람). 1 이상 = 부주의뢰함에서 성사된 의뢰마다의 부주일지 (server/buju.ts):
+// 의뢰한 사람과 맡은 부주러 둘만, 그리고 앱개발자는 모두 본다 (제작자 2026-12-16 '그들만의 부주일지 버튼, 물론 나는 항상 보이게').
+// 기록·정산·단가·접속 토글·정산서는 비공개 일지와 같은 코드에 book 번호로 나눈다 (diary_runs.book, diary_settles.book, diary_book_rates, diary_book_online).
+export interface Book {
+  id: number;
+  title: string;
+  /** 접속 토글에 보이는 사람 (본주 칸 이름 = 캐릭터, 그리고 기록하는 사람) */
+  people: string[];
+  /** 본주 칸 이름 (기록 사이 빈 구간) */
+  owner: string;
+  workers: string[];
+  /** 내가 people 중 누구인지 (앱개발자처럼 보기만 하면 null) */
+  meAs: string | null;
+  /** 시간제 금액: 시간당 원 (비공개 일지는 헌팅그라운드 7,500원, 부주일지는 의뢰 단가가 시간당일 때) */
+  hgWon: number | null;
+  hgLabel: string;
+  /** 1%당 기본 단가 (부주일지, 의뢰 단가가 1%당일 때) */
+  basePct: number | null;
+  /** people 의 이름 -> 알림 받을 계정 */
+  account: Record<string, string>;
+  link: string;
+}
+
+export interface BujuBookRow {
+  id: number;
+  user_id: string;
+  char_name: string;
+  worker: string | null;
+  price_kind: string;
+  price: number | null;
+}
+
+/** 부주일지 하나 (보는 사람 확인 없이: 정산서 페이지·목록) */
+export function bujuBook(r: BujuBookRow, meAs: string | null = null): Book {
+  const owner = r.char_name;
+  const worker = r.worker ?? "";
+  return {
+    id: r.id,
+    title: `${owner} 부주일지`,
+    people: [owner, worker],
+    owner,
+    workers: [worker],
+    meAs,
+    hgWon: r.price_kind === "hour" && r.price ? r.price : null,
+    hgLabel: "시간제",
+    basePct: r.price_kind === "pct" && r.price ? r.price : null,
+    account: { [owner]: r.user_id, [worker]: worker },
+    link: `#/bujubook/${r.id}`,
+  };
+}
+
+export const privateBook = (env: Env, me: User | null): Book => {
+  const people = diaryPeople(env);
+  return {
+    id: 0,
+    title: diaryTitle(env),
+    people,
+    owner: diaryOwner(env),
+    workers: diaryWorkers(env),
+    meAs: me ? personOf(env, me) : null,
+    hgWon: HG_WON,
+    hgLabel: "헌팅그라운드",
+    basePct: null,
+    account: Object.fromEntries(people.map((p) => [p, p])),
+    link: "#/diary",
+  };
+};
+
+/** 그 사람의 캐릭터들 (같이 쓰는 캐릭터로 들어와 있으면 원래 사람도) */
+export const personIds = (me: User) => [...new Set([...(me.chars ?? [me.id]), ...(me.via ? [me.via] : [])])];
+
+/** 앱개발자인지 (같이 쓰는 캐릭터로 들어와 있어도 원래 사람이 앱개발자면) */
+export async function isDevPerson(env: Env, me: User): Promise<boolean> {
+  if (me.role === "developer") return true;
+  if (!me.via) return false;
+  const r = await env.DB.prepare("SELECT 1 AS x FROM users WHERE (id = ?1 OR main_id = ?1) AND role = 'developer' LIMIT 1").bind(me.via).first();
+  return !!r;
+}
+
+export const BOOK_SQL = "SELECT id, user_id, char_name, worker, price_kind, price FROM buju_reqs WHERE id = ? AND worker IS NOT NULL AND status IN ('doing', 'done')";
+
+/** 이 요청의 일지 (?book=, 없으면 비공개 일지). 볼 수 없으면 null (화면은 404) */
+export async function bookOf(env: Env, me: User, request: Request): Promise<Book | null> {
+  const raw = new URL(request.url).searchParams.get("book");
+  const id = raw ? Number(raw) : 0;
+  if (!Number.isInteger(id) || id < 0) return null;
+  if (id === 0) return canUseDiary(env, me) ? privateBook(env, me) : null;
+  const r = await env.DB.prepare(BOOK_SQL).bind(id).first<BujuBookRow>();
+  if (!r) return null;
+  const mine = personIds(me);
+  const meAs = mine.includes(r.user_id) ? r.char_name : r.worker && mine.includes(r.worker) ? r.worker : null;
+  if (!meAs && !(await isDevPerson(env, me))) return null;
+  return bujuBook(r, meAs);
 }
 
 /** 기록 둘 사이 빈 구간을 다른 사람 기록과 본주 구간으로 나눈다 (위치 = 레벨 x 100 + 경험치). who 가 null 이면 본주 */

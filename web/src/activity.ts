@@ -166,7 +166,7 @@ let tapTimer = 0;
 const TAP_MAX = 60;
 const TAP_WAIT = 120_000;
 const TAP_TARGET = "button, a, [role=button], [role=tab], [role=switch], [role=menuitem], summary, label, input[type=checkbox], input[type=radio]";
-const NO_TAP_PATH = /^#\/(log|password|diary)(?:$|[/?])/;
+const NO_TAP_PATH = /^#\/(log|password|diary|bujubook)(?:$|[/?])/;
 
 /** 단추의 이름: 보이는 글, 없으면 aria-label · title · 그림 설명 */
 function tapLabel(el: HTMLElement): string {
@@ -252,7 +252,8 @@ export function reportView(hash: string) {
   timer = window.setTimeout(() => {
     const path = hash.startsWith("#/") ? hash : "#/";
     // 비공개 일지 화면은 보내지 않는다 (server/diary.ts)
-    if (/^#\/diary(?:$|[/?])/.test(path)) return;
+    // 의뢰마다의 부주일지(#/bujubook)도 같이
+    if (/^#\/(diary|bujubook)(?:$|[/?])/.test(path)) return;
     if (path === lastSent) return;
     lastSent = path;
     fetch("/api/activity", {
@@ -291,11 +292,13 @@ export function reportOpen(userId: string) {
   }).catch(() => {});
 }
 
+const BUJU_ACT: Record<string, string> = { offer: "지원", withdraw: "지원 취소", pick: "맡김", done: "완료", review: "후기", close: "내림", reopen: "다시 모집" };
+
 const PAGE_NAME: Record<string, string> = {
   "": "홈", places: "사냥터 목록", search: "검색", equip: "장비", chat: "챗봇", ranking: "길드 랭킹", market: "사파이어 중개인",
   requests: "길드원 의뢰소", alerts: "알림", shop: "플래티넘 할인 상점", board: "게시판", me: "설정", admin: "길드원 관리", app: "앱", password: "비밀번호 바꾸기", log: "사용 기록", patch: "패치 내역", odds: "공식 확률",
   match: "길드 던전", todo: "To do", rent: "장비대여", gaps: "개선 접수", fix: "내 접수", talk: "톡방 올리기", info: "정보", as: "캐릭터 바꿔서 열기", trend: "시세 동향", dex: "도감 계산기", enhance: "강화 비교", sim: "확률 시뮬레이터", simtest: "시뮬레이터 테스트", devreq: "개발 요청", fit: "헬스 루틴", donate: "기부함", hall: "명예의 전당",
-  suggest: "건의함",
+  suggest: "건의함", buju: "부주의뢰함",
 };
 const RENT_VIEW: Record<string, string> = { apps: "신청함", staff: "운영", log: "기록" };
 
@@ -490,6 +493,12 @@ const ACTIONS: [RegExp, (d: Rec, m: RegExpMatchArray, at: number) => string][] =
   [/^POST \/api\/requests$/, (d) => join("의뢰 올림", quote(d.title), num(d.rewardGold) ? `보상 ${won(d.rewardGold as number)} 골드` : quote(d.rewardText))],
   [/^PATCH \/api\/requests\/\d+$/, (d) => join(`의뢰 ${REQUEST_ACTION[String(d.action)] ?? "고침"}`, quote(d.note))],
   [/^DELETE \/api\/requests\/\d+$/, () => "의뢰 내림"],
+  // 부주의뢰함 (server/buju.ts)
+  [/^POST \/api\/buju$/, (d) => join("부주 의뢰 올림", str(d.charName), d.priceKind === "pct" && num(d.price) ? `1%당 ${won(d.price as number)}원` : d.priceKind === "hour" && num(d.price) ? `시간당 ${won(d.price as number)}원` : "단가 협의")],
+  [/^POST \/api\/buju\/\d+$/, (d) => join(`부주 의뢰 ${BUJU_ACT[String(d.act)] ?? "고침"}`, str(d.user), quote(d.note) ?? quote(d.text))],
+  [/^DELETE \/api\/buju\/\d+$/, () => "부주 의뢰 지움"],
+  [/^PUT \/api\/buju\/worker$/, () => "부주러 등록"],
+  [/^DELETE \/api\/buju\/worker$/, () => "부주러 등록 뺌"],
   // 게시판
   [/^POST \/api\/board$/, (d) => join("게시판 글 씀", quote(d.title))],
   [/^PATCH \/api\/board\/\d+$/, (d) => join("게시판 글 고침", quote(d.title))],

@@ -1,11 +1,11 @@
 // 알림 (서버 server/alerts.ts, functions/api/alerts): 앱 안 알림함 #/alerts 와 화면 위 🔔 의 안 읽은 수
 import { useEffect, useState } from "react";
 import { api } from "./auth";
-import { GCOIN_OPEN } from "./launcher";
+import { BUJU_OPEN, GCOIN_OPEN } from "./launcher";
 
 export type AlertKind =
   | "market_want" | "market_bid" | "market_outbid" | "market_auction" | "market_new" | "gold_want" | "request" | "request_new" | "talk" | "account" | "shop"
-  | "board" | "board_notice" | "imo_news" | "chat_fixed" | "chat_gap" | "chat_done" | "rent" | "todo" | "gdungeon" | "app_news" | "devreq" | "bday" | "gcoin" | "donate" | "fix" | "talk_up" | "push_test" | "online";
+  | "board" | "board_notice" | "imo_news" | "chat_fixed" | "chat_gap" | "chat_done" | "rent" | "todo" | "gdungeon" | "app_news" | "devreq" | "bday" | "gcoin" | "donate" | "fix" | "talk_up" | "push_test" | "online" | "buju" | "buju_new";
 
 export interface Alert {
   id: number;
@@ -34,6 +34,8 @@ export const ALERT_GROUPS: { menu: string; kinds: { kind: AlertKind; name: strin
     ],
   },
   { menu: "길드원 의뢰소", kinds: [{ kind: "request", name: "내 의뢰" }, { kind: "request_new", name: "새 의뢰" }] },
+  // 부주의뢰함 (server/buju.ts, 개발 중): 새 의뢰 알림은 부주러로 등록한 사람에게만
+  { menu: "부주의뢰함", kinds: [{ kind: "buju", name: "지원·맡김·완료", preview: !BUJU_OPEN }, { kind: "buju_new", name: "새 의뢰 (부주러)", preview: !BUJU_OPEN }] },
   // To do 함께 하는 할 일 (2026-11-02 열었다, server/todo.ts TODO_OPEN)
   { menu: "To do", kinds: [{ kind: "todo", name: "함께 하는 할 일" }] },
   // 길드 던전 (1군 전용, 제작자 요청 2026-11-02): 파티 들어옴, 가능한 때가 다 모임, 확정, 불참

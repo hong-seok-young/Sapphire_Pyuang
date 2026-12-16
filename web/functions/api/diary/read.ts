@@ -4,7 +4,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { NEED_LOGIN, currentUser, json, readJson } from "../../../server/auth";
 import type { Env } from "../../../server/auth";
-import { NOPE, canUseDiary } from "../../../server/diary";
+import { NOPE, bookOf } from "../../../server/diary";
 
 const MODEL = "claude-opus-5-5";
 const MAX_IMAGE_B64 = 2_000_000;
@@ -33,7 +33,8 @@ const PROMPT = `이 사진은 모바일 게임 아이모(IMO)의 플레이 화�
 export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   const me = await currentUser(env, request);
   if (!me) return NEED_LOGIN();
-  if (!canUseDiary(env, me)) return NOPE();
+  const book = await bookOf(env, me, request);
+  if (!book) return NOPE();
   const body = await readJson<{ image: unknown }>(request);
   const img = body.image as { type?: unknown; data?: unknown } | null;
   if (!img || !IMAGE_TYPES.includes(img.type as (typeof IMAGE_TYPES)[number]) || typeof img.data !== "string" || img.data.length > MAX_IMAGE_B64)

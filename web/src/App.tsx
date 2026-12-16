@@ -21,6 +21,7 @@ import { Home, HomeCorner, InfoPage, TileIcon } from "./pages/Home";
 import { HomeWeather } from "./pages/Weather";
 import {
   canFit,
+  canBuju,
   canPreview,
   canGcoin,
   GCOIN_OPEN,
@@ -175,6 +176,9 @@ const RentalPage = lazy(() => CHUNKS.Rental().then((m) => ({ default: m.RentalPa
 const GuildDungeonPage = lazy(() => CHUNKS.GuildDungeon().then((m) => ({ default: m.GuildDungeonPage })));
 // 비공개 일지 (보는 사람만, server/diary.ts): 미리 받지 않는다
 const DiaryPage = lazy(() => import("./pages/Diary").then((m) => ({ default: m.DiaryPage })));
+// 부주의뢰함 (개발 중, server/buju.ts)과 부주일지 목록
+const BujuPage = lazy(() => import("./pages/Buju").then((m) => ({ default: m.BujuPage })));
+const BujuBooksPage = lazy(() => import("./pages/Buju").then((m) => ({ default: m.BujuBooksPage })));
 const FitPage = lazy(() => CHUNKS.Fit().then((m) => ({ default: m.FitPage })));
 const GrowthShopPage = lazy(() => CHUNKS.GrowthShop().then((m) => ({ default: m.GrowthShopPage })));
 const DonatePage = lazy(() => CHUNKS.Donate().then((m) => ({ default: m.DonatePage })));
@@ -502,6 +506,10 @@ function Wiki({
       RANK[me.role] >= 1 ? <AdminPage me={me} /> : <NotFound what="페이지" />;
   else if (page === "diary")
     body = me.diary ? <DiaryPage me={me} /> : <Home me={me} />;
+  // 부주일지: 의뢰마다 (#/bujubook/<의뢰>, 볼 수 있는지는 서버가 정한다) 또는 목록 (#/bujubook)
+  else if (page === "bujubook")
+    body = arg ? <DiaryPage key={arg} me={me} book={Number(arg) || -1} /> : <BujuBooksPage me={me} />;
+  else if (page === "buju") body = canBuju(me) ? <BujuPage me={me} query={route.query} /> : <DevSoon title="부주의뢰함" />;
   else if (page === "me")
     body = <MePage me={me} onMe={onMe} onLogout={onLogout} />;
   else if (page === "as")
