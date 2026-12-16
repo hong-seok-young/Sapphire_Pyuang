@@ -79,7 +79,7 @@ export const DONATE_OPEN = true;
 export const canDonate = (me: Me) => DONATE_OPEN || RANK[me.role] >= 1 || TEST_IDS.includes(me.id);
 
 /** 부주의뢰함을 모두에게 열었는지 (서버 server/buju.ts BUJU_OPEN 과 같이 바꾼다). 열기 전에는 개발 중을 미리 보는 사람만 (canPreview) */
-export const BUJU_OPEN = false;
+export const BUJU_OPEN = true;
 export const canBuju = (me: Me) => BUJU_OPEN || canPreview(me);
 
 /** 헬스 루틴을 모두에게 열었는지 (서버 server/fit.ts FIT_OPEN 과 같이 바꾼다) */
@@ -135,7 +135,7 @@ export const ITEMS: LaunchItem[] = [
   { key: "hpcalc", title: "피축캘 계산기", short: "피축캘", to: "#/hpcalc", icon: "❤️", match: ["hpcalc"] },
   { key: "dex", title: "도감 계산기", short: "도감", to: "#/dex", icon: "📖", match: ["dex"] },
   // 헬스 루틴 (개발중, 길드원 완뻔치 님 개발 요청 #8, 제작자 2026-11-09 '플릭 같은 헬스 어플'): 실제 헬스장 운동 기록 (pages/Fit.tsx). 게임과 상관없다
-  // 부주의뢰함 (개발중, 제작자 2026-12-16): 캐릭터를 대신 키워 줄 부주러 구하기, 성사되면 그 둘만의 부주일지 (pages/Buju.tsx, server/buju.ts)
+  // 부주의뢰함 (제작자 2026-12-16, 같은 날 오픈 '부주의뢰함 오픈해'): 캐릭터를 대신 키워 줄 부주러 구하기, 성사되면 그 둘만의 부주일지 (pages/Buju.tsx, server/buju.ts)
   { key: "buju", title: "부주의뢰함", short: "부주", to: "#/buju", icon: "📨", soon: !BUJU_OPEN, badge: "개발중", match: ["buju"] },
   { key: "fit", title: "헬스 루틴", short: "헬스", to: "#/fit", icon: "🏋️", developer: !FIT_OPEN, soon: !FIT_OPEN, badge: "개발중", match: ["fit"] },
   // 장비대여 (2026-11-02 제작자 요청으로 열었다), 길드던전과 인던 같이 갈 사람 찾기 (칸만 먼저 두고 개발 중으로 막는다)
@@ -232,7 +232,7 @@ function build(dock: string[], slots: string[], search: boolean): Layout {
  *  안 보이는 칸은 normalize 가 빼고 위부터 채운다. 개발 중 칸은 뒤에 두어 '개발 중' 묶음 순서) */
 export const DEFAULT_LAYOUT: Layout = {
   dock: ["home", "board", "info", "search", "chat"],
-  grid: ["ranking", "hall", "shop", "gcoin", "market", "trend", "dex", "match", "rent", "sim", "enhance", "hpcalc", "requests", "todo", "suggest", "devreq", "admin", "gaps", "log", "damage", "fit", "app"],
+  grid: ["ranking", "hall", "shop", "gcoin", "market", "trend", "dex", "match", "rent", "sim", "enhance", "hpcalc", "requests", "buju", "todo", "suggest", "devreq", "admin", "gaps", "log", "damage", "fit", "app"],
 };
 
 /**

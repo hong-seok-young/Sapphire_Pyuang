@@ -34,7 +34,7 @@ export const ALERT_GROUPS: { menu: string; kinds: { kind: AlertKind; name: strin
     ],
   },
   { menu: "길드원 의뢰소", kinds: [{ kind: "request", name: "내 의뢰" }, { kind: "request_new", name: "새 의뢰" }] },
-  // 부주의뢰함 (server/buju.ts, 개발 중): 새 의뢰 알림은 부주러로 등록한 사람에게만
+  // 부주의뢰함 (server/buju.ts): 새 의뢰 알림은 부주러로 등록한 사람에게만
   { menu: "부주의뢰함", kinds: [{ kind: "buju", name: "지원·맡김·완료", preview: !BUJU_OPEN }, { kind: "buju_new", name: "새 의뢰 (부주러)", preview: !BUJU_OPEN }] },
   // To do 함께 하는 할 일 (2026-11-02 열었다, server/todo.ts TODO_OPEN)
   { menu: "To do", kinds: [{ kind: "todo", name: "함께 하는 할 일" }] },

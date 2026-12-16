@@ -10,7 +10,7 @@ import { canSim } from "./simcoin";
 import { isDevPerson, personIds } from "./diary";
 
 /** 모두에게 열었는지 (화면 src/launcher.ts BUJU_OPEN 과 같이 바꾼다). 열기 전에는 개발 중을 미리 보는 사람만 (canSim) */
-export const BUJU_OPEN = false;
+export const BUJU_OPEN = true;
 export const canUseBuju = (me: User) => BUJU_OPEN || canSim(me);
 
 export type PriceKind = "pct" | "hour" | "deal";

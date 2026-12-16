@@ -144,6 +144,7 @@ const CHUNKS = freshChunks({
   GrowthShop: () => import("./pages/GrowthShop"),
   Donate: () => import("./pages/Donate"),
   Hall: () => import("./pages/Hall"),
+  Buju: () => import("./pages/Buju"),
 });
 const ChatPage = lazy(() => CHUNKS.Chat().then((m) => ({ default: m.ChatPage })));
 const AdminPage = lazy(() => CHUNKS.Admin().then((m) => ({ default: m.AdminPage })));
@@ -176,9 +177,9 @@ const RentalPage = lazy(() => CHUNKS.Rental().then((m) => ({ default: m.RentalPa
 const GuildDungeonPage = lazy(() => CHUNKS.GuildDungeon().then((m) => ({ default: m.GuildDungeonPage })));
 // 비공개 일지 (보는 사람만, server/diary.ts): 미리 받지 않는다
 const DiaryPage = lazy(() => import("./pages/Diary").then((m) => ({ default: m.DiaryPage })));
-// 부주의뢰함 (개발 중, server/buju.ts)과 부주일지 목록
-const BujuPage = lazy(() => import("./pages/Buju").then((m) => ({ default: m.BujuPage })));
-const BujuBooksPage = lazy(() => import("./pages/Buju").then((m) => ({ default: m.BujuBooksPage })));
+// 부주의뢰함 (server/buju.ts)과 부주일지 목록
+const BujuPage = lazy(() => CHUNKS.Buju().then((m) => ({ default: m.BujuPage })));
+const BujuBooksPage = lazy(() => CHUNKS.Buju().then((m) => ({ default: m.BujuBooksPage })));
 const FitPage = lazy(() => CHUNKS.Fit().then((m) => ({ default: m.FitPage })));
 const GrowthShopPage = lazy(() => CHUNKS.GrowthShop().then((m) => ({ default: m.GrowthShopPage })));
 const DonatePage = lazy(() => CHUNKS.Donate().then((m) => ({ default: m.DonatePage })));
@@ -191,7 +192,7 @@ const HallPage = lazy(() => CHUNKS.Hall().then((m) => ({ default: m.HallPage }))
 function prefetchPages(staff: boolean, master: boolean, logViewer = master) {
   const conn = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
   if (conn?.saveData || /(^|-)2g$/.test(conn?.effectiveType ?? "")) return () => undefined;
-  const list: (keyof typeof CHUNKS)[] = ["Board", "Ranking", "Market", "Todo", "GuildDungeon", "Requests", "Rental", "Enhance", "DevRequests", "Trend", "Dex", "Simulator", "HpCalc", "Chat", "Profile", "Alerts", "Official"];
+  const list: (keyof typeof CHUNKS)[] = ["Board", "Ranking", "Market", "Todo", "GuildDungeon", "Requests", "Rental", "Enhance", "DevRequests", "Trend", "Dex", "Simulator", "HpCalc", "Buju", "Chat", "Profile", "Alerts", "Official"];
   if (GCOIN_OPEN) list.push("GrowthShop");
   if (DONATE_OPEN) list.push("Hall", "Donate");
   if (staff) list.push("Admin");
