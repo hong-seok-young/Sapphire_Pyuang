@@ -22,6 +22,8 @@ export interface Env {
   /** 비공개 일지의 이름 (Pages 비밀값, 없으면 '일지') */
   DIARY_TITLE?: string;
   DIARY_OWNER?: string;
+  /** 부주의뢰함 문의를 받는 사람 (쉼표로 이은 닉네임, 비공개 자료 길드/부주_문의.txt, server/buju.ts) */
+  BUJU_STAFF?: string;
   /** 챗봇 답 받기 일꾼 (server/chatRun.ts, 따로 배포한 Worker sapphire-chat-runner 의 Durable Object). 배포가 붙이고, 없으면 예전 길 */
   CHATRUN?: DurableObjectNamespace;
   /** 로컬 시험에서만: 챗봇이 부를 가짜 API 주소 (.dev.vars) */

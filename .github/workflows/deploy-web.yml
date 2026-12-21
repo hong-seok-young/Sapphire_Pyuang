@@ -190,6 +190,12 @@ jobs:
           fi
           # 세션이 스샷을 읽어 적어 둔 기록 (길드/일지_기록.json, scripts/diary-import.mjs). 실패해도 배포는 이어 간다
           node scripts/diary-import.mjs > /dev/null 2>&1 || echo "::warning::private step 2 failed"
+          # 부주 문의를 받는 사람 (길드/부주_문의.txt, 한 줄에 닉네임 하나, server/buju.ts). 이름은 기록에 찍지 않는다
+          f2="../자료/길드/부주_문의.txt"
+          if [ -f "$f2" ]; then
+            b=$(grep -v '^[[:space:]]*#' "$f2" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//' | grep -v '^$' | paste -sd, - || true)
+            if [ -n "$b" ]; then printf '%s' "$b" | npx wrangler pages secret put BUJU_STAFF --project-name sapphire-guild > /dev/null; fi
+          fi
 
       # 챗봇 답 받기 일꾼 (web/runner, server/chatRun.ts): 앱을 닫아도 답을 끝까지 받아 대화에 넣는 Durable Object (Cloudflare 무료 요금제).
       # 사이트는 Durable Object 를 직접 만들 수 없어서 따로 올리고, 됐으면 사이트 wrangler.toml 에 CHATRUN 바인딩을 붙인다.

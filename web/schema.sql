@@ -1434,3 +1434,12 @@ CREATE TABLE IF NOT EXISTS diary_book_online (
   at INTEGER NOT NULL,
   PRIMARY KEY (book, who)
 );
+
+-- 부주 문의 (2026-12-21, server/buju.ts, functions/api/buju/ask.ts): 부주의뢰함의 '문의하기'를 누른 사람과 때. 받는 사람(BUJU_STAFF)이 알림을 받고 개인톡으로 안내한다. 지우지 않는다
+CREATE TABLE IF NOT EXISTS buju_asks (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id TEXT NOT NULL,
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS buju_asks_user ON buju_asks (user_id, created_at);
+CREATE INDEX IF NOT EXISTS buju_asks_at ON buju_asks (created_at);

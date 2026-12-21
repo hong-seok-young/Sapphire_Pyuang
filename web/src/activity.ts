@@ -498,6 +498,7 @@ const ACTIONS: [RegExp, (d: Rec, m: RegExpMatchArray, at: number) => string][] =
   [/^POST \/api\/buju\/\d+$/, (d) => join(`부주 의뢰 ${BUJU_ACT[String(d.act)] ?? "고침"}`, str(d.user), quote(d.note) ?? quote(d.text))],
   [/^DELETE \/api\/buju\/\d+$/, () => "부주 의뢰 지움"],
   [/^PUT \/api\/buju\/worker$/, () => "부주러 등록"],
+  [/^POST \/api\/buju\/ask$/, () => "부주 문의"],
   [/^DELETE \/api\/buju\/worker$/, () => "부주러 등록 뺌"],
   // 게시판
   [/^POST \/api\/board$/, (d) => join("게시판 글 씀", quote(d.title))],

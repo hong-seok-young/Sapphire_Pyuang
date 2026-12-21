@@ -24,7 +24,7 @@ const ID_COLUMNS: [string, string][] = [
   ["dev_requests", "user_id"], ["dev_request_steps", "user_id"], ["dev_request_talk", "user_id"],
   ["fit_exercises", "user_id"], ["fit_routines", "user_id"], ["fit_workouts", "user_id"], ["fit_drafts", "user_id"], ["dex_done", "user_id"], ["user_kv", "user_id"], ["diary_entries", "author"],
   // 부주의뢰함 (server/buju.ts). 부주일지(book 1 이상)의 기록·정산 사람 칸은 아래에 따로 (비공개 일지 book 0 은 비밀값 이름이라 건드리지 않는다)
-  ["buju_reqs", "user_id"], ["buju_reqs", "worker"], ["buju_offers", "user_id"], ["buju_workers", "user_id"], ["buju_reviews", "by_user"], ["buju_reviews", "worker"], ["diary_book_online", "who"], ["diary_book_rates", "updated_by"],
+  ["buju_reqs", "user_id"], ["buju_reqs", "worker"], ["buju_offers", "user_id"], ["buju_workers", "user_id"], ["buju_reviews", "by_user"], ["buju_reviews", "worker"], ["diary_book_online", "who"], ["diary_book_rates", "updated_by"], ["buju_asks", "user_id"],
 ];
 
 export const onRequestPost: PagesFunction<Env> = async ({ request, env, params }) => {

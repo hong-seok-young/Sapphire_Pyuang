@@ -33,3 +33,16 @@
 .bj-worker-line { font-size: 11px; color: var(--muted); }
 .bj-review { font-size: 11px; color: #9fe3b8; }
 .bj-books .mk-row { text-decoration: none; color: inherit; }
+/* 부주 문의 (2026-12-21): 안내 글 + 문의하기 */
+.bj-ask { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; margin-top: 6px; padding: 18px 14px; text-align: center; }
+.bj-ask-text { margin: 0; font-size: 15px; font-weight: 700; line-height: 1.6; }
+.bj-ask-text small { display: block; margin-top: 4px; font-size: 13px; font-weight: 400; color: var(--muted); }
+.bj-ask-btn { margin: 0; padding: 12px; font-size: 15px; }
+.bj-ask-btn:disabled { opacity: 0.6; }
+.bj-ask-done { display: grid; gap: 2px; padding: 10px; border: var(--px) dashed #7fe0a0; }
+.bj-ask-done b { color: #7fe0a0; }
+.bj-ask-done span { font-size: 13px; }
+.bj-ask-done small { color: var(--muted); font-size: 11px; }
+.bj-ask-head { margin: 16px 0 6px; font-size: 13px; color: var(--muted); }
+.bj-ask-row { justify-content: space-between; }
+.bj-ask-row > small { flex: none; color: var(--muted); font-size: 11px; }

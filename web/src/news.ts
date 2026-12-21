@@ -38,7 +38,7 @@ export const KEYS = [
   "fix.new",
   // 개선 접수 대화: 다른 사람이 쓴 대화를 접수마다 ('fixt:<접수>', 그 접수를 펼치면 지운다)
   "fix.talk",
-  // 부주의뢰함: 새 의뢰, 내 의뢰에 들어온 지원, 나에게 맡긴 의뢰 ('buju:<의뢰>', 그 의뢰를 펼치면 지운다)
+  // 부주 문의: 받는 사람에게 새 문의 ('buju:a<문의>', 부주의뢰함 화면을 보면 지운다)
   "buju",
 ] as const;
 export type NewsKey = (typeof KEYS)[number];

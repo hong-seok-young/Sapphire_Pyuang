@@ -13,6 +13,29 @@ import { isDevPerson, personIds } from "./diary";
 export const BUJU_OPEN = true;
 export const canUseBuju = (me: User) => BUJU_OPEN || canSim(me);
 
+// 2026-12-21 부주 문의 (길드원 카톡 '2명 이상 신용인들로 구성해서 경험치 측정 후 부주 해 드립니다, 문의 버튼만, 누른 사람한테 개인톡으로 안내'):
+// 부주의뢰함은 안내 글과 '문의하기' 하나. 누르면 받는 사람(Pages 비밀값 BUJU_STAFF, 비공개 자료 길드/부주_문의.txt)에게 알림 'buju'.
+// 받는 사람 이름은 공개 저장소에 적지 않는다. 비밀값이 없으면 앱개발자에게.
+export const bujuStaffNames = (env: Env) => (env.BUJU_STAFF ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+/** 문의를 받는 사람인지 (묶은 캐릭터 중 하나라도) */
+export function isBujuStaff(env: Env, me: User): boolean {
+  const names = bujuStaffNames(env).map((n) => n.toLowerCase());
+  if (!names.length) return me.role === "developer";
+  return [me.id, ...(me.chars ?? []), ...(me.via ? [me.via] : [])].some((c) => names.includes(c.toLowerCase()));
+}
+/** 알림 받을 계정 (이름이 맞는 캐릭터, 대소문자 무시) */
+export async function bujuStaffIds(env: Env): Promise<string[]> {
+  const names = bujuStaffNames(env);
+  if (!names.length) {
+    const { results } = await env.DB.prepare("SELECT id FROM users WHERE role = 'developer'").all<{ id: string }>();
+    return results.map((r) => r.id);
+  }
+  const { results } = await env.DB.prepare("SELECT id FROM users WHERE lower(id) IN (SELECT lower(value) FROM json_each(?))").bind(JSON.stringify(names)).all<{ id: string }>();
+  return results.map((r) => r.id);
+}
+/** 같은 사람이 이 안에 다시 누르면 알림을 또 보내지 않는다 */
+export const ASK_AGAIN_MS = 10 * 60_000;
+
 export type PriceKind = "pct" | "hour" | "deal";
 export type BujuStatus = "open" | "doing" | "done" | "closed";
 export const MAX_NOTE = 200;
